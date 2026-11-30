@@ -47,6 +47,9 @@ npm run dev
 | DB_USER | postgres | PostgreSQL user |
 | DB_PASSWORD | (your own) | Database password. Never commit this. |
 | HUB_API_KEY | dev-hub-key | Key the Library Game Hub sends to read results. The library gives the real one at deployment. |
+| JWT_SECRET | (64 hex chars) | JWT signing secret. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Never commit this. |
+| JWT_EXPIRES_IN | 1h | How long login tokens are valid. |
+| CORS_ORIGINS | http://localhost:5173 | Comma-separated list of origins the CORS allow-list accepts. |
 
 ## Endpoints (Hub Contract v1.2)
 
@@ -57,6 +60,11 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /health | Is the API up and can it reach the database? | Public | 200 (503 when the database is down) |
 | GET | /game-info | Slug, name, group, developer, description, player limits, version | Public | 200 |
 | GET | /results | Finished games, every player, and the top 3. Optional `?since=` | Library Game Hub with valid `X-Hub-Key` | 200 (401 without the key) |
+| POST | /auth/register | Public | Create an account; always a PLAYER | 201 (400, 409 SCHOOL_ID_TAKEN, 409 EMAIL_TAKEN, 409 USERNAME_TAKEN) |
+| POST | /auth/login | Public | Sign in; returns a JWT | 200 (401 INVALID_CREDENTIALS) |
+| GET | /auth/me | Any logged-in account | Read your own account | 200 (401) |
+| GET | /api/v1/users | ADMIN | List all accounts | 200 (401, 403) |
+| PATCH | /api/v1/users/{id}/role | ADMIN | Change an account's role (not your own) | 200 (401, 403, 404, 409 CANNOT_CHANGE_OWN_ROLE) |
 
 | Verb | URL | Who may call it | What it does | Success / errors |
 |---|---|---|---|---|
@@ -72,6 +80,21 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /api/v1/sessions/{code}/players | any known account | List players and scores | 200 (400, 401, 404) |
 
 Join 409 codes: SESSION_NOT_JOINABLE, SESSION_ENDED, SESSION_FULL, NICKNAME_TAKEN, ALREADY_IN_GAME.
+
+## Demo accounts
+
+The seed data creates these accounts. All of them share the demo password `DemoPass#2026` (set by the `demo-passwords` seeder). Never use a real password here.
+
+| school_id | username | role | Notes |
+|---|---|---|---|
+| 2099-0001 | lib.bulan | HOST | Demo librarian / host |
+| 2099-0002 | jun.demo | PLAYER | |
+| 2099-0003 | mia.demo | PLAYER | |
+| 2099-0004 | bookworm.demo | PLAYER | |
+| 2099-0005 | bert.demo | PLAYER | |
+| 2099-0006 | idle.demo | PLAYER | Never joined a game |
+| 2099-0007 | host2.demo | HOST | Second host |
+| 2099-0008 | admin.demo | ADMIN | Bootstrapped admin account |
 
 ## What "completed" means in my game
 
