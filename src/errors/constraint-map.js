@@ -17,4 +17,24 @@ module.exports = {
     code: 'ALREADY_JOINED',
     message: 'This account already has a seat in this game.',
   },
+
+  // Unique constraints on the users table. A register request that slips past
+  // the service's pre-check hits these and is answered 409 instead of 500.
+  users_school_id_key: {
+    status: 409,
+    code: 'SCHOOL_ID_TAKEN',
+    message: 'An account with this school ID already exists.',
+  },
+
+  users_email_key: {
+    status: 409,
+    code: 'EMAIL_TAKEN',
+    message: 'An account with this email already exists.',
+  },
+
+  users_username_key: {
+    status: 409,
+    code: 'USERNAME_TAKEN',
+    message: 'An account with this username already exists.',
+  },
 };

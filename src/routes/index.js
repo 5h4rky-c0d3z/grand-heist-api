@@ -13,6 +13,11 @@ router.use('/results', require('./results.routes'));
 // From here on, req.user says who is calling (or null).
 router.use(currentUser);
 
+// /auth works with no token (currentUser only sets req.user = null when there
+// is no header). /auth/me and /users are guarded inside their route files.
+router.use('/auth', require('./auth.routes'));
+router.use('/users', require('./user.routes'));
+
 // Mount your modules here, one line each.
 router.use('/question-sets', require('./question-set.routes'));
 router.use('/sessions', require('./session.routes'));

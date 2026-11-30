@@ -8,11 +8,11 @@ const requireUser = require('../middlewares/require-user');
 
 const router = Router();
 
-router.post('/', requireUser('host'),
+router.post('/', requireUser('HOST'),
   sessionRules.createRules, validate, sessionController.create);
 router.get('/:code', requireUser(),
   sessionRules.codeParam, validate, sessionController.get);
-router.patch('/:code', requireUser('host'),
+router.patch('/:code', requireUser('HOST'),
   sessionRules.statusRules, validate, sessionController.changeStatus);
 
 // Players are a part of a session, so their URLs sit under it.

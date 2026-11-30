@@ -7,7 +7,7 @@ const requireUser = require('../middlewares/require-user');
 const router = Router();
 
 // Every question-set endpoint is for hosts.
-router.use(requireUser('host'));
+router.use(requireUser('HOST'));
 router.get('/', controller.list);
 router.post('/', rules.createRules, validate, controller.create);
 router.get('/:id', rules.idParam, validate, controller.get);
