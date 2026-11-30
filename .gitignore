@@ -11,3 +11,10 @@ Thumbs.db
 
 # logs
 *.log
+
+# test coverage
+coverage/
+
+# user uploads (keep the folder structure, not the files)
+uploads/*/*
+!uploads/*/.gitkeep
