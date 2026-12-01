@@ -14,12 +14,20 @@ const sequelize = new Sequelize(
 // Week 11: load your models here, one line each, then add their associations.
 const User = require('./user')(sequelize, DataTypes);
 const QuestionSet = require('./question-set')(sequelize, DataTypes);
+const Question = require('./questions')(sequelize, DataTypes);
+const QuestionChoice = require('./question-choices')(sequelize, DataTypes);
 const GameSession = require('./game-session')(sequelize, DataTypes);
 const Player = require('./player')(sequelize, DataTypes);
 const VaultTier = require('./vault-tier')(sequelize, DataTypes);
 
 User.hasMany(QuestionSet, { foreignKey: 'host_id' });
 QuestionSet.belongsTo(User, { foreignKey: 'host_id', as: 'host' });
+
+QuestionSet.hasMany(Question, { foreignKey: 'set_id', as: 'questions' });
+Question.belongsTo(QuestionSet, { foreignKey: 'set_id', as: 'questionSet' });
+
+Question.hasMany(QuestionChoice, { foreignKey: 'question_id', as: 'choices' });
+QuestionChoice.belongsTo(Question, { foreignKey: 'question_id', as: 'question' });
 
 QuestionSet.hasMany(GameSession, { foreignKey: 'set_id' });
 GameSession.belongsTo(QuestionSet, { foreignKey: 'set_id', as: 'questionSet' });
@@ -29,5 +37,5 @@ Player.belongsTo(GameSession, { foreignKey: 'session_id' });
 
 module.exports = {
   sequelize, Sequelize, DataTypes,
-  User, QuestionSet, GameSession, Player, VaultTier,
+  User, QuestionSet, Question, QuestionChoice, GameSession, Player, VaultTier,
 };
