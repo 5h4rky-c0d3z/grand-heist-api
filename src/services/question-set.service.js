@@ -1,9 +1,10 @@
 const questionSetRepository = require('../repositories/question-set.repository');
+const { Question, QuestionChoice } = require('../models');
 const { notFound, forbidden } = require('../errors/app-error');
 
 // Rule: a missing set is 404.
-async function findOrFail(id) {
-  const questionSet = await questionSetRepository.findById(id);
+async function findOrFail(id, options = {}) {
+  const questionSet = await questionSetRepository.findById(id, options);
   if (!questionSet) {
     throw notFound(
       'QUESTION_SET_NOT_FOUND',
@@ -18,21 +19,38 @@ function isOwner(questionSet, user) {
 }
 
 // Rule: only the owner (or an admin) may read, change or delete a set.
-async function findOwnedOrFail(id, user) {
-  const questionSet = await findOrFail(id);
-  if (!isOwner(questionSet, user)) {
+async function findOwnedOrFail(id, user, options = {}) {
+  const questionSet = await findOrFail(id, options);
+  if (!isOwner(questionSet, user) && user.role !== 'ADMIN') {
     throw forbidden('This question set belongs to another host.');
   }
   return questionSet;
 }
 
 // A host sees their own sets. The admin sees every set.
-function list(user) {
-  return questionSetRepository.findAllByHost(user.user_id);
+// Paged, filtered and allow-listed sorted, returned as { rows, count }.
+function list(userId, { page, limit, sort, q } = {}) {
+  return questionSetRepository.findAllByHost(userId, { page, limit, sort, q });
 }
 
-function get(id, user) {
-  return findOwnedOrFail(id, user);
+function findAll({ page, limit, sort, q } = {}) {
+  return questionSetRepository.findAll({ page, limit, sort, q });
+}
+
+function get(id, user, includeQuestions = false) {
+  const options = includeQuestions
+    ? {
+        include: [
+          {
+            model: Question,
+            as: 'questions',
+            include: [{ model: QuestionChoice, as: 'choices' }],
+            order: [['question_id', 'ASC']],
+          },
+        ],
+      }
+    : {};
+  return findOwnedOrFail(id, user, options);
 }
 
 // Rule: the owner is the caller. A client never chooses it.
@@ -52,4 +70,9 @@ async function remove(id, user) {
   await questionSetRepository.remove(questionSet);
 }
 
-module.exports = { list, get, create, update, remove, findOrFail };
+async function uploadCover(id, picture, user) {
+  const questionSet = await findOwnedOrFail(id, user);
+  return questionSetRepository.update(questionSet, { picture });
+}
+
+module.exports = { list, findAll, get, create, update, remove, uploadCover, findOrFail };
