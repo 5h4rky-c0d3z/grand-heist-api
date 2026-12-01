@@ -17,19 +17,28 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - AI tools: OpenCode was used to read the instructions, compare kit vs repo files, and apply the Setup edits.
 
 ## M1 · Accounts, passwords and tokens
-
-## M1 · Accounts, passwords and tokens
-- Dates worked: [e.g. Nov 4 to Nov 7, 2026] · Time spent: [hours]
-- Goal: [one sentence]
-- What I built: [files and endpoints]
-- Evidence: [pull request link] · [two or three commit hashes]
-- Problem I hit: [the error or wrong behaviour]
-- How I solved it: [what you tried, what worked, where you found the answer]
-- Decision I made and why: [a rule, a limit or a name, and its cost]
-- Changes to my design set: [ERD, data dictionary or endpoint table changes, or "none"]
-- What I would explain to a classmate: [one idea, in your own words]
+- Dates worked: Dec 1, 2026 · Time spent: ~2 hours
+- Goal: Build authentication layer with register, login, me, and admin user management.
+- What I built: auth migrations (password_hash nullable, uppercase PLAYER/HOST/ADMIN roles, created_at column), demo-passwords and demo-admin seeders, auth.validator/service/controller/routes, user.service/controller/routes, constraint-map entries (SCHOOL_ID_TAKEN, EMAIL_TAKEN, USERNAME_TAKEN), mounted /auth and /users after currentUser, requireUser('HOST') on question-set/session routes.
+- Evidence: feature/auth branch commits 99330bd, a51183a, 7438fa6; PR to be opened on GitHub
+- Problem I hit: kit's current-user.js and app-error.js were not installed during Setup; Week 11 User model timestamps:false conflicted with kit model timestamps:true; username column is NOT NULL in Week 11 migration but kit model dropped it.
+- How I solved it: manually copied kit current-user.js and app-error.js; added created_at migration; added username field to registration validator/service/controller.
+- Decision I made and why: uppercase role values PLAYER/HOST/ADMIN via a new migration (cannot edit merged migration); demo-passwords sets hash on all accounts since Week 11 seeds use FAKE_HASH placeholder not null.
+- Changes to my design set: none
+- What I would explain to a classmate: guards run before validation so strangers get 401 not 400 on admin routes; constraint map translates DB unique violations into specific 409 codes instead of generic 500.
 
 ## M2 · The question bank
+- Dates worked: Dec 1, 2026 · Time spent: ~2 hours
+- Goal: Build question bank with paging, allow-listed sort, search, nested questions in transactions, and cover upload.
+- What I built: Question and QuestionChoice models and associations, repositories with paging/sort/search, questions service with transaction-based create/update/delete, controllers with { data, meta } envelope, question-set list rules (page/limit/sort/q), nested routes /question-sets/:id/questions, cover upload middleware, picture column migration, /uploads static serving.
+- Evidence: feature/question-bank branch commits bc97fa5, 0d6919a; PR to be opened on GitHub
+- Problem I hit: Sequelize findAndCountAll failed with "Invalid value { limit: 10, offset: 0 }" when limit/offset were undefined; transaction variable named t but referenced as transaction.
+- How I solved it: parseInt limit/offset with undefined fallback; changed { transaction } to { transaction: t } in questions service.
+- Decision I made and why: choices accepted as array of strings (simpler for clients) and mapped to DB rows with server-assigned indices; correct_index validated 0-3 with exactly-one-correct-choice check at service level.
+- Changes to my design set: none
+- What I would explain to a classmate: transactions make question+choices creation atomic (no orphan questions); allow-listed sort prevents SQL injection by restricting ORDER BY to known columns.
+
+## M3 · Gameplay
 
 ## M3 · Gameplay
 
