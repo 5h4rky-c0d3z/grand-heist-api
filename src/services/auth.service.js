@@ -1,3 +1,4 @@
+const { randomBytes } = require('node:crypto');
 const userRepository = require('../repositories/user.repository');
 const password = require('../security/password');
 const token = require('../security/token');
@@ -15,7 +16,7 @@ async function register(data) {
   }
   return userRepository.create({
     school_id: data.school_id,
-    username: data.username,
+    username: data.username ?? `player-${randomBytes(8).toString('hex')}`,
     full_name: data.full_name,
     email: data.email,
     role: 'PLAYER',
