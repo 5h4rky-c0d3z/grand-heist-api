@@ -5,6 +5,8 @@ jest.mock('../../src/repositories/player.repository', () => ({ update: jest.fn()
 jest.mock('../../src/repositories/questions.repository', () => ({ findBySetIdAndPosition: jest.fn() }));
 jest.mock('../../src/repositories/vault-tier.repository', () => ({ findById: jest.fn() }));
 jest.mock('../../src/services/session.service', () => ({ findOrFail: jest.fn(), requireSeat: jest.fn() }));
+jest.mock('../../src/repositories/rewards.repository', () => ({ findPendingOffer: jest.fn() }));
+jest.mock('../../src/services/rewards.service', () => ({ createOffer: jest.fn() }));
 jest.mock('../../src/models', () => ({ sequelize: { transaction: jest.fn() } }));
 
 const { resolveAnswer, submitAnswer } = require('../../src/services/answers.service');
@@ -48,6 +50,7 @@ describe('server timing and answer guards', () => {
       question_id: 8, correct_index: 0, time_limit_sec: 20, choices: [{ choice_index: 0 }, { choice_index: 1 }],
     });
     vaultTiers.findById.mockResolvedValue(easy);
+    answers.create.mockResolvedValue({ answer_id: 1 });
   });
 
   afterEach(() => jest.restoreAllMocks());

@@ -3,6 +3,8 @@ const playerRepository = require('../repositories/player.repository');
 const sessionService = require('./session.service');
 const questionRepository = require('../repositories/questions.repository');
 const vaultTiers = require('../repositories/vault-tier.repository');
+const rewardRepository = require('../repositories/rewards.repository');
+const rewards = require('./rewards.service');
 const { sequelize } = require('../models');
 const { conflict, badRequest } = require('../errors/app-error');
 
@@ -49,10 +51,14 @@ async function submitAnswer(code, user, questionId, choiceIndex) {
       throw conflict('QUESTION_TIME_EXPIRED', 'The time limit for this question has passed.');
     }
 
+    if (await rewardRepository.findPendingOffer(seat.player_id, transaction)) {
+      throw conflict('REWARD_PENDING', 'Claim your pending reward before answering again.');
+    }
+
     const tier = await vaultTiers.findById(seat.tier_id, { transaction });
     const isCorrect = choiceIndex === question.correct_index;
     const { coinsEarned, changes } = resolveAnswer(seat, tier, isCorrect);
-    await answerRepository.create({
+    const answer = await answerRepository.create({
       player_id: seat.player_id,
       question_id: questionId,
       choice_index: choiceIndex,
@@ -60,8 +66,10 @@ async function submitAnswer(code, user, questionId, choiceIndex) {
       submitted_at: new Date(receivedAt),
     }, { transaction });
     await playerRepository.update(seat, changes, { transaction });
+    const reward_offer = isCorrect ? await rewards.createOffer(answer.answer_id, tier.loot_rate, transaction) : null;
     return {
       isCorrect,
+      reward_offer,
       coins_earned: coinsEarned,
       coins: changes.coins,
       stealth: changes.stealth,
