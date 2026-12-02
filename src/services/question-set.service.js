@@ -1,6 +1,6 @@
 const questionSetRepository = require('../repositories/question-set.repository');
 const { Question, QuestionChoice } = require('../models');
-const { notFound, forbidden } = require('../errors/app-error');
+const { notFound, forbidden, conflict } = require('../errors/app-error');
 
 // Rule: a missing set is 404.
 async function findOrFail(id, options = {}) {
@@ -58,8 +58,16 @@ function create(data, user) {
   return questionSetRepository.create({ ...data, host_id: user.user_id });
 }
 
-async function update(id, changes, user) {
+async function findEditableOrFail(id, user) {
   const questionSet = await findOwnedOrFail(id, user);
+  if (await questionSetRepository.countSessions(id)) {
+    throw conflict('QUESTION_SET_FROZEN', 'This question set is used in a game and cannot be changed.');
+  }
+  return questionSet;
+}
+
+async function update(id, changes, user) {
+  const questionSet = await findEditableOrFail(id, user);
   return questionSetRepository.update(questionSet, changes);
 }
 
@@ -70,9 +78,8 @@ async function remove(id, user) {
   await questionSetRepository.remove(questionSet);
 }
 
-async function uploadCover(id, picture, user) {
-  const questionSet = await findOwnedOrFail(id, user);
+async function uploadCover(questionSet, picture) {
   return questionSetRepository.update(questionSet, { picture });
 }
 
-module.exports = { list, findAll, get, create, update, remove, uploadCover, findOrFail };
+module.exports = { list, findAll, get, create, update, remove, uploadCover, findOrFail, findEditableOrFail };

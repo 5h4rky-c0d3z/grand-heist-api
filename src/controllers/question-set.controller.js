@@ -60,11 +60,16 @@ async function remove(req, res) {
   res.status(204).end();
 }
 
-async function uploadCover(req, res) {
+async function checkCoverAccess(req, res, next) {
   const { id } = matchedData(req, { locations: ['params'] });
+  req.editableQuestionSet = await questionSetService.findEditableOrFail(id, req.user);
+  next();
+}
+
+async function uploadCover(req, res) {
   const picture = `/uploads/covers/${req.file.filename}`;
-  const questionSet = await questionSetService.uploadCover(id, picture, req.user);
+  const questionSet = await questionSetService.uploadCover(req.editableQuestionSet, picture);
   res.status(200).json(toJson(questionSet));
 }
 
-module.exports = { list, get, create, update, remove, uploadCover };
+module.exports = { list, get, create, update, remove, checkCoverAccess, uploadCover };
