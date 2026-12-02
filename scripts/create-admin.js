@@ -12,16 +12,21 @@ async function main() {
     console.log('create-admin: ADMIN_SCHOOL_ID or ADMIN_PASSWORD is not set. Skipped.');
     return;
   }
+  if (!/^\d{4}-\d{4}$/.test(schoolId)) throw new Error('ADMIN_SCHOOL_ID must look like 2099-0001.');
   if (plain.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters long.');
-  const [, created] = await User.findOrCreate({
+  const [admin, created] = await User.findOrCreate({
     where: { school_id: schoolId },
     defaults: {
+      username: `admin-${schoolId}`,
       full_name: 'Library Administrator',
       email: `${schoolId}@admin.invalid`,
       role: 'ADMIN',
       password_hash: await password.hash(plain),
     },
   });
+  if (admin.role !== 'ADMIN') {
+    throw new Error('ADMIN_SCHOOL_ID is already assigned to a non-admin account.');
+  }
   console.log(created ? `create-admin: created ADMIN ${schoolId}.` : `create-admin: ${schoolId} already exists.`);
 }
 
