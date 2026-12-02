@@ -32,15 +32,15 @@ async function create(req, res) {
 }
 
 async function update(req, res) {
-  const { questionId } = matchedData(req, { locations: ['params'] });
+  const { id, questionId } = matchedData(req, { locations: ['params'] });
   const changes = matchedData(req, { locations: ['body'] });
-  const result = await questionService.update(questionId, changes, req.user);
+  const result = await questionService.update(id, questionId, changes, req.user);
   res.status(200).json(toJson(result));
 }
 
 async function remove(req, res) {
-  const { questionId } = matchedData(req, { locations: ['params'] });
-  await questionService.remove(questionId, req.user);
+  const { id, questionId } = matchedData(req, { locations: ['params'] });
+  await questionService.remove(id, questionId, req.user);
   res.status(204).end();
 }
 

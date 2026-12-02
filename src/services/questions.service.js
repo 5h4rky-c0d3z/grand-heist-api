@@ -5,9 +5,9 @@ const { sequelize } = require('../models');
 const { notFound, forbidden, conflict, badRequest } = require('../errors/app-error');
 
 // Rule: a missing question is 404.
-async function findOrFail(questionId) {
+async function findOrFail(setId, questionId) {
   const question = await questionRepository.findById(questionId);
-  if (!question) {
+  if (!question || question.set_id !== setId) {
     throw notFound('QUESTION_NOT_FOUND', `No question has the id ${questionId}.`);
   }
   return question;
@@ -74,8 +74,8 @@ async function create(setId, data, user) {
 }
 
 // Update a question (text, type, correct index, time limit).
-async function update(questionId, changes, user) {
-  const question = await findOrFail(questionId);
+async function update(setId, questionId, changes, user) {
+  const question = await findOrFail(setId, questionId);
   const questionSet = await questionSetRepository.findById(question.set_id);
   if (!isOwner(questionSet, user) && user.role !== 'ADMIN') {
     throw forbidden('This question set belongs to another host.');
@@ -86,12 +86,17 @@ async function update(questionId, changes, user) {
     throw conflict('QUESTION_SET_FROZEN', 'This question set is used in a game and cannot be changed.');
   }
 
-  return questionRepository.update(question, changes);
+  const choices = await questionChoiceRepository.findByQuestion(questionId);
+  if (changes.correct_index !== undefined && !choices.some((choice) => choice.choice_index === changes.correct_index)) {
+    throw badRequest('QUESTION_MUST_HAVE_ONE_CORRECT', 'A question must have exactly one correct choice.');
+  }
+  await questionRepository.update(question, changes);
+  return { ...question.get({ plain: true }), choices };
 }
 
 // Delete a question and its choices. Only the owner (or an admin).
-async function remove(questionId, user) {
-  const question = await findOrFail(questionId);
+async function remove(setId, questionId, user) {
+  const question = await findOrFail(setId, questionId);
   const questionSet = await questionSetRepository.findById(question.set_id);
   if (!isOwner(questionSet, user) && user.role !== 'ADMIN') {
     throw forbidden('This question set belongs to another host.');

@@ -14,8 +14,7 @@ const schoolId = () =>
 // Data dictionary: username VARCHAR(30) NOT NULL UNIQUE.
 const username = () =>
   body('username')
-    .exists().withMessage('username is required')
-    .bail()
+    .optional()
     .isString().withMessage('username must be text')
     .bail()
     .trim()

@@ -8,6 +8,22 @@ function toJson(session) {
     status: session.status,
     started_at: session.started_at,
     ended_at: session.ended_at,
+    current_position: session.current_position,
+  };
+}
+
+// What a client is allowed to see of the current question.
+// correct_index is never leaked to non-owners.
+function toQuestionJson(question) {
+  return {
+    id: question.question_id,
+    question_text: question.question_text,
+    question_type: question.question_type,
+    time_limit_sec: question.time_limit_sec,
+    choices: (question.choices || []).map((c) => ({
+      index: c.choice_index,
+      text: c.choice_text,
+    })),
   };
 }
 
@@ -25,9 +41,21 @@ async function get(req, res) {
 
 async function changeStatus(req, res) {
   const { code } = matchedData(req, { locations: ['params'] });
-  const { status } = matchedData(req, { locations: ['body'] });
-  const session = await sessionService.changeStatus(code, status, req.user);
+  const { status, current_position } = matchedData(req, { locations: ['body'] });
+  const session = await sessionService.changeStatus(code, status, current_position, req.user);
   res.status(200).json(toJson(session));
 }
 
-module.exports = { create, get, changeStatus };
+// The current question and its choices, NEVER is_correct or correct_index.
+async function question(req, res) {
+  const { code } = matchedData(req, { locations: ['params'] });
+  const questionData = await sessionService.getCurrentQuestion(code);
+  res.status(200).json(toQuestionJson(questionData));
+}
+
+async function leaderboard(req, res) {
+  const { code, limit = 10 } = matchedData(req);
+  res.status(200).json(await sessionService.leaderboard(code, limit));
+}
+
+module.exports = { create, get, changeStatus, question, leaderboard };

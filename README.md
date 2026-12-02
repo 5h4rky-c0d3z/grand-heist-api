@@ -51,7 +51,7 @@ npm run dev
 | JWT_EXPIRES_IN | 1h | How long login tokens are valid. |
 | CORS_ORIGINS | http://localhost:5173 | Comma-separated list of origins the CORS allow-list accepts. |
 
-## Endpoints (Hub Contract v1.2)
+## Endpoints (Hub Contract v1.3)
 
 Base URL: `http://localhost:3001/api/v1`
 
@@ -60,7 +60,7 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /health | Is the API up and can it reach the database? | Public | 200 (503 when the database is down) |
 | GET | /game-info | Slug, name, group, developer, description, player limits, version | Public | 200 |
 | GET | /results | Finished games, every player, and the top 3. Optional `?since=` | Library Game Hub with valid `X-Hub-Key` | 200 (401 without the key) |
-| POST | /auth/register | Public | Create an account; always a PLAYER | 201 (400, 409 SCHOOL_ID_TAKEN, 409 EMAIL_TAKEN, 409 USERNAME_TAKEN) |
+| POST | /auth/register | Public | Create a PLAYER account. Username is optional and generated when omitted. | 201 (400, 409 SCHOOL_ID_TAKEN, 409 EMAIL_TAKEN, 409 USERNAME_TAKEN) |
 | POST | /auth/login | Public | Sign in; returns a JWT | 200 (401 INVALID_CREDENTIALS) |
 | GET | /auth/me | Any logged-in account | Read your own account | 200 (401) |
 | GET | /api/v1/users | ADMIN | List all accounts | 200 (401, 403) |
@@ -68,16 +68,24 @@ Base URL: `http://localhost:3001/api/v1`
 
 | Verb | URL | Who may call it | What it does | Success / errors |
 |---|---|---|---|---|
-| GET | /api/v1/question-sets | host | List my question sets | 200 (401, 403) |
+| GET | /api/v1/question-sets | host | List my question sets with paging, search, and allow-listed sort | 200 (401, 403) |
 | POST | /api/v1/question-sets | host | Create a question set; owner is the caller | 201 (400, 401, 403) |
-| GET | /api/v1/question-sets/{id} | host, owner only | Read one | 200 (400, 401, 403, 404) |
-| PATCH | /api/v1/question-sets/{id} | host, owner only | Update Question Set Title | 200 (400, 401, 403, 404) |
+| GET | /api/v1/question-sets/{id} | host, owner only | Read one, optionally with `include=questions` | 200 (400, 401, 403, 404) |
+| PATCH | /api/v1/question-sets/{id} | host, owner only | Update the title of an unused set | 200 (400, 401, 403, 404, 409) |
 | DELETE | /api/v1/question-sets/{id} | host, owner only | Delete a set | 204 (400, 401, 403, 404, 409 QUESTION_SET_IN_USE) |
+| GET | /api/v1/question-sets/{id}/questions | host, owner only | List questions and choices | 200 (400, 401, 403, 404) |
+| POST | /api/v1/question-sets/{id}/questions | host, owner only | Add a question and its choices | 201 (400, 401, 403, 404, 409) |
+| PATCH | /api/v1/question-sets/{id}/questions/{questionId} | host, owner only | Edit question details | 200 (400, 401, 403, 404, 409) |
+| DELETE | /api/v1/question-sets/{id}/questions/{questionId} | host, owner only | Delete a question | 204 (400, 401, 403, 404, 409) |
+| PUT | /api/v1/question-sets/{id}/cover | host, owner only | Upload one PNG or JPEG up to 1 MiB as multipart field `cover` | 200 (400, 401, 403, 404, 409, 413) |
 | POST | /api/v1/sessions | host, owner of the set | Create a game session in waiting status; the server makes the six-digit code | 201 (400, 401, 403, 404) |
 | GET | /api/v1/sessions/{code} | any known account | Read a game | 200 (400, 401, 404) |
-| PATCH | /api/v1/sessions/{code} | host, owner of the question set used by the session | Start or close a game | 200 (400, 401, 403, 404, 409 INVALID_STATUS_CHANGE) |
+| PATCH | /api/v1/sessions/{code} | host, owner of the question set used by the session | Start, advance to the next question, or close the game | 200 (400, 401, 403, 404, 409) |
 | POST | /api/v1/sessions/{code}/players | any known account | Join or rejoin a game | 201 new seat, 200 rejoin (400, 401, 404, 409) |
 | GET | /api/v1/sessions/{code}/players | any known account | List players and scores | 200 (400, 401, 404) |
+| GET | /api/v1/sessions/{code}/question | any known account | Read the current question and public choices | 200 (400, 401, 404, 409) |
+| POST | /api/v1/sessions/{code}/answers | seated player | Record one answer and award points | 200 (400, 401, 403, 404, 409) |
+| GET | /api/v1/sessions/{code}/leaderboard | any known account | List ranked scores, default limit 10 | 200 (400, 401, 404) |
 
 Join 409 codes: SESSION_NOT_JOINABLE, SESSION_ENDED, SESSION_FULL, NICKNAME_TAKEN, ALREADY_IN_GAME.
 
@@ -98,7 +106,13 @@ The seed data creates these accounts. All of them share the demo password `DemoP
 
 ## What "completed" means in my game
 
-A player completed the game if they escaped the vault (`players.status = 'escaped'`). Players who were busted did not complete. A game is finished when `sessions.status = 'ended'`.
+A game is finished when the host ends it. An active player who submitted an answer to every question in the set becomes `escaped` when the game closes. The Hub treats escaped players as completed. An incorrect or late answer still counts as a submission, with zero points. An incomplete or busted player does not complete.
+
+## Gameplay scoring
+
+The host starts with `{"status":"playing"}`, advances with `{"current_position":2}` (then 3, and so on), and closes with `{"status":"ended"}`. Public choices appear as `{ "index": 0, "text": "Easy" }`. Send the question's response `id` as `question_id` and the option's `index` as `choice_id`. The existing `choice_index` field is also accepted.
+
+A correct answer received within the time limit earns `round(1000 × (1 − elapsed_ms / (2 × limit_ms)))`. For a 20-second question, a correct answer at 0, 10, or 20 seconds earns 1000, 750, or 500 points respectively. Incorrect answers and answers after the limit earn zero. The server measures elapsed time and the database enforces one answer per player per question. The leaderboard sorts by score and shares ranks for ties.
 
 ## Tables
 

@@ -36,7 +36,7 @@ const correctIndex = () =>
 const timeLimitSec = () =>
   body('time_limit_sec')
     .optional()
-    .isInt({ min: 1 })
+    .isInt({ min: 1, max: 32767 })
     .withMessage('time_limit_sec must be a positive whole number')
     .bail()
     .toInt();

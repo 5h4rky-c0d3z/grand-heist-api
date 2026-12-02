@@ -27,6 +27,6 @@ router.patch('/:id/questions/:questionId', [...questionRules.idParam, ...questio
 router.delete('/:id/questions/:questionId', [...questionRules.idParam, ...questionRules.questionIdParam], validate, questionsController.remove);
 
 // Cover image upload: one PNG or JPEG, at most 1 MB, server-generated file name.
-router.put('/:id/cover', rules.idParam, validate, uploadCover, controller.uploadCover);
+router.put('/:id/cover', rules.idParam, validate, controller.checkCoverAccess, uploadCover, controller.uploadCover);
 
 module.exports = router;

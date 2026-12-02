@@ -9,4 +9,12 @@ async function replaceAll(questionId, choices, options = {}) {
   return [];
 }
 
-module.exports = { replaceAll };
+function findByQuestion(questionId, options = {}) {
+  return QuestionChoice.findAll({
+    where: { question_id: questionId },
+    order: [['choice_index', 'ASC']],
+    ...options,
+  });
+}
+
+module.exports = { replaceAll, findByQuestion };
