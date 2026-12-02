@@ -52,6 +52,17 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 
 ## M4 · Automated tests and server preparation
 
+### Part A · Server preparation
+
+- Dates worked: December 3, 2026 · Time spent: ~2
+- Goal: Verify that Grand Heist starts in production mode on an empty local PostgreSQL database.
+- Verification: The migrations ran, `/health` returned `200 OK` with `"database":"up"`, and the temporary admin logged in with `200 OK` and role `ADMIN`. The allowed origin received `Access-Control-Allow-Origin`; the unlisted origin did not.
+- Problem and fix: The first startup stopped after migrations because the temporary admin password was too short. I entered a longer password and reran startup. Sequelize skipped the completed migrations, and the admin was created.
+- Design decision: I used a separate rehearsal database to verify production startup without changing my usual development data.
+- Design changes: Added support for `DATABASE_URL`, optional database SSL, and first-admin creation during production startup.
+- Evidence: Helmet and CORS `1d84dff`, database configuration `48533a0`, Render startup `57d7fea`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/5
+- AI tools: I used ChatGPT to prepare the Part A files and guide the Windows rehearsal. I ran the startup, login, health, and CORS checks locally.
+
 ## M5 · API documentation and deployment
 
 ## M6 · The SE1 portfolio and the release

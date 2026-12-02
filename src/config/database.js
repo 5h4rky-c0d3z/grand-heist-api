@@ -10,6 +10,7 @@ const settings = {
   port: env.db.port,
   dialect: 'postgres',
   logging: false,
+  ...(env.db.ssl && { dialectOptions: { ssl: { require: true, rejectUnauthorized: true } } }),
   // Track seeders in a table, the same way migrations are tracked,
   // so running "db:seed:all" twice does not insert the data twice.
   seederStorage: 'sequelize',
