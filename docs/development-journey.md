@@ -72,6 +72,16 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Evidence: Test setup `5532ff8` and test suites `59134a2`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/6
 - AI tools: I used ChatGPT to prepare the test files and guide the verification. I ran Jest, coverage, and the course checker locally.
 
+### Gameplay correction · Grand Heist core rules
+
+- Reason: Comparing the Week 13 API with our Sprint 1 design showed that timed quiz points had replaced vault-based coins, Stealth, and Escape.
+- Changes: Correct answers now award coins based on the vault. Wrong answers deduct Stealth, and reaching zero marks a player busted. The server still enforces the answer deadline.
+- Routes: Updated E10 (submit an answer) and added E11–E13 (escalate or escape, personal progress, and session results). When the host closes the game, active players bank their coins.
+- Verification: On Windows, 33 tests passed across 8 suites with 87.73% line coverage. The course checker passed 45 checks with zero failures. Postman passed 92 requests and 110 assertions, and the Hub reported two completed players.
+- Pending: Live reward offers and claiming, inventory actions, the Black Market, and attacks.
+- Evidence: Gameplay commit `3c0ff39`. [Add the PR link after opening it.]
+- AI tools: I used ChatGPT to compare the design with the API and prepare the gameplay fix and tests. I applied the changes and ran the verification on my Windows PC.
+
 ## M5 · API documentation and deployment
 
 ## M6 · The SE1 portfolio and the release

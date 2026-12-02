@@ -83,8 +83,11 @@ Base URL: `http://localhost:3001/api/v1`
 | PATCH | /api/v1/sessions/{code} | host, owner of the question set used by the session | Start, advance to the next question, or close the game | 200 (400, 401, 403, 404, 409) |
 | POST | /api/v1/sessions/{code}/players | any known account | Join or rejoin a game | 201 new seat, 200 rejoin (400, 401, 404, 409) |
 | GET | /api/v1/sessions/{code}/players | any known account | List players and scores | 200 (400, 401, 404) |
-| GET | /api/v1/sessions/{code}/question | any known account | Read the current question and public choices | 200 (400, 401, 404, 409) |
-| POST | /api/v1/sessions/{code}/answers | seated player | Record one answer and award points | 200 (400, 401, 403, 404, 409) |
+| GET | /api/v1/sessions/{code}/question | game host or active seated player | Read the current question and public choices | 200 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/answers | active seated player | Record one answer and resolve coins or Stealth | 201 (400, 401, 403, 404, 409) |
+| GET | /api/v1/sessions/{code}/players/me | seated player | Read coins, Stealth, vault and status | 200 (400, 401, 403, 404) |
+| PATCH | /api/v1/sessions/{code}/players/me | active seated player | Escalate or escape | 200 (400, 401, 403, 404, 409) |
+| GET | /api/v1/sessions/{code}/results | game host or seated player | Read final rankings after the game ends | 200 (400, 401, 403, 404, 409) |
 | GET | /api/v1/sessions/{code}/leaderboard | any known account | List ranked scores, default limit 10 | 200 (400, 401, 404) |
 
 Join 409 codes: SESSION_NOT_JOINABLE, SESSION_ENDED, SESSION_FULL, NICKNAME_TAKEN, ALREADY_IN_GAME.
@@ -106,13 +109,33 @@ The seed data creates these accounts. All of them share the demo password `DemoP
 
 ## What "completed" means in my game
 
-A game is finished when the host ends it. An active player who submitted an answer to every question in the set becomes `escaped` when the game closes. The Hub treats escaped players as completed. An incorrect or late answer still counts as a submission, with zero points. An incomplete or busted player does not complete.
+A game is finished when the host ends it. Escaping banks the player's held coins.
+When the host closes the game, active players automatically escape and bank their coins.
+A busted player keeps a final score of zero and has no final rank.
+The Hub counts escaped players as completed. Ties share a rank.
 
-## Gameplay scoring
+## Gameplay scoring and vaults
 
-The host starts with `{"status":"playing"}`, advances with `{"current_position":2}` (then 3, and so on), and closes with `{"status":"ended"}`. Public choices appear as `{ "index": 0, "text": "Easy" }`. Send the question's response `id` as `question_id` and the option's `index` as `choice_id`. The existing `choice_index` field is also accepted.
+The host starts with `{"status":"playing"}`, advances with `{"current_position":2}`
+(then 3, and so on), and closes with `{"status":"ended"}`. The answer timer starts on
+the server when the host opens each question. Public choices are returned as
+`{ "index": 0, "text": "Easy" }`. Send the question's `id` as `question_id` and
+the option's `index` as `choice_id`. The existing `choice_index` field is also accepted.
 
-A correct answer received within the time limit earns `round(1000 × (1 − elapsed_ms / (2 × limit_ms)))`. For a 20-second question, a correct answer at 0, 10, or 20 seconds earns 1000, 750, or 500 points respectively. Incorrect answers and answers after the limit earn zero. The server measures elapsed time and the database enforces one answer per player per question. The leaderboard sorts by score and shares ranks for ties.
+Players start in Easy with 0 coins and 100 Stealth. Correct answers award
+100, 150, or 200 coins in Easy, Normal, or Hard. Wrong answers deduct
+10, 20, or 35 Stealth respectively. A player is busted at zero Stealth.
+Late answers return `409 QUESTION_TIME_EXPIRED` without changing progress.
+The database enforces one answer per player per question.
+
+After answering the current question and before the host advances, an active
+player can send `{"action":"escape"}` to lock in their coins, or
+`{"action":"escalate"}` if they have answered at least three questions in the
+current vault. Escalation moves the player up one tier and resets their
+per-tier count. Staying in the same vault requires no request.
+
+The equipment catalogue, rewards, inventory, market, and attacks remain part
+of the design and seeded data. The runtime routes for those actions are pending.
 
 ## Tables
 
