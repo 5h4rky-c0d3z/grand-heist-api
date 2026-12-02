@@ -1,6 +1,10 @@
 const sessionRepository = require('../repositories/session.repository');
 const questionSetService = require('./question-set.service');
-const { notFound, forbidden, conflict } = require('../errors/app-error');
+const questionRepository = require('../repositories/questions.repository');
+const playerRepository = require('../repositories/player.repository');
+const { rankPlayers } = require('./results.service');
+const { sequelize } = require('../models');
+const { notFound, forbidden, conflict, badRequest } = require('../errors/app-error');
 
 const MAX_CODE_TRIES = 10;
 
@@ -15,17 +19,14 @@ async function generateCode() {
 }
 
 // Rule: a missing game is 404.
-async function findOrFail(code) {
-  const session = await sessionRepository.findByCode(code);
+async function findOrFail(code, transaction) {
+  const session = transaction
+    ? await sessionRepository.lockByCode(code, transaction)
+    : await sessionRepository.findByCode(code);
   if (!session) {
     throw notFound('SESSION_NOT_FOUND', `No game has the code ${code}.`);
   }
   return session;
-}
-
-// A game belongs to the host who owns its question set.
-function isOwner(session, user) {
-  return session.questionSet.host_id === user.user_id;
 }
 
 // Rule: only the owner of the question set may start a game with it.
@@ -39,6 +40,7 @@ async function create(data, user) {
     join_code: code,
     set_id: questionSet.set_id,
     status: 'waiting',
+    current_position: 0,
   });
   return findOrFail(session.join_code);
 }
@@ -55,23 +57,81 @@ const ALLOWED = {
   ended: [],
 };
 
-// Rule: only the owner may change the status.
-async function changeStatus(code, newStatus, user) {
-  const session = await findOrFail(code);
-  if (!isOwner(session, user)) {
-    throw forbidden('This game belongs to another host.');
-  }
-  if (!ALLOWED[session.status].includes(newStatus)) {
-    throw conflict(
-      'INVALID_STATUS_CHANGE',
-      `A game that is ${session.status} cannot become ${newStatus}.`
-    );
-  }
-  const changes = { status: newStatus };
-  if (newStatus === 'playing') changes.started_at = new Date();
-  if (newStatus === 'ended') changes.ended_at = new Date();
-  await sessionRepository.update(session, changes);
-  return session;
+// Only the host who owns the set may start, advance, or end a game.
+async function changeStatus(code, newStatus, newPosition, user) {
+  return sequelize.transaction(async (transaction) => {
+    const session = await findOrFail(code, transaction);
+    const questionSet = await questionSetService.findOrFail(session.set_id, { transaction });
+    if (questionSet.host_id !== user.user_id) {
+      throw forbidden('This game belongs to another host.');
+    }
+    if (newStatus === undefined && newPosition === undefined) {
+      throw badRequest('VALIDATION_FAILED', 'status or current_position is required.');
+    }
+    if (newStatus !== undefined && !ALLOWED[session.status].includes(newStatus)) {
+      throw conflict('INVALID_STATUS_CHANGE', `A game that is ${session.status} cannot become ${newStatus}.`);
+    }
+
+    const starting = newStatus === 'playing';
+    const ending = newStatus === 'ended';
+    if (newPosition !== undefined) {
+      if (ending || (!starting && session.status !== 'playing')) {
+        throw conflict('GAME_NOT_RUNNING', 'Questions can only advance while the game is playing.');
+      }
+      if (newPosition !== session.current_position + 1) {
+        throw conflict('NOT_NEXT_QUESTION', 'You can only move to the next question.');
+      }
+    }
+
+    const now = new Date();
+    const changes = newStatus === undefined ? {} : { status: newStatus };
+    const questionCount = await questionRepository.countBySet(session.set_id, { transaction });
+    if (starting || newPosition !== undefined) {
+      const position = starting ? 1 : newPosition;
+      if (position > questionCount) {
+        throw conflict('NO_MORE_QUESTIONS', 'There are no more questions.');
+      }
+      changes.current_position = position;
+      changes.question_started_at = now;
+    }
+    if (starting) changes.started_at = now;
+    if (ending) {
+      changes.ended_at = now;
+      if (session.status === 'playing' && questionCount > 0) {
+        await playerRepository.markCompleted(session.session_id, session.set_id, questionCount, transaction);
+      }
+    }
+    return sessionRepository.update(session, changes, { transaction });
+  });
 }
 
-module.exports = { findOrFail, create, get, changeStatus };
+async function getCurrentQuestion(code) {
+  const session = await findOrFail(code);
+  if (session.status !== 'playing') {
+    throw conflict('GAME_NOT_RUNNING', 'This game is not running.');
+  }
+  if (session.current_position < 1) {
+    throw conflict('NO_MORE_QUESTIONS', 'There is no current question.');
+  }
+  const question = await questionRepository.findBySetIdAndPosition(session.set_id, session.current_position);
+  if (!question) {
+    throw conflict('NO_MORE_QUESTIONS', 'There are no more questions.');
+  }
+  return question;
+}
+
+async function leaderboard(code, limit) {
+  const session = await findOrFail(code);
+  const players = await playerRepository.findAllBySession(session.session_id);
+  const entries = players.map((player) => ({
+    player_id: player.player_id,
+    nickname: player.nickname,
+    score: player.final_score,
+    completed: true,
+  }));
+  return rankPlayers(entries).slice(0, limit).map(({ player_id, nickname, score, rank }) => ({
+    player_id, nickname, score, rank,
+  }));
+}
+
+module.exports = { findOrFail, create, get, changeStatus, getCurrentQuestion, leaderboard };

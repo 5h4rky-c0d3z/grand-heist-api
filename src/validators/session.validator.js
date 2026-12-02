@@ -1,4 +1,4 @@
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 // Data dictionary: join_code CHAR(6), six digits, no leading 0 (in the URL).
 const codeParam = [
@@ -19,16 +19,27 @@ const createRules = [
 ];
 
 // Data dictionary: status CHECK (waiting, playing, ended).
-// A client may only ask for two of the three values.
+// status and current_position are each optional, but at least one must be present.
 const statusRules = [
   ...codeParam,
   body('status')
-    .exists().withMessage('status is required')
-    .bail()
+    .optional()
     .isString().withMessage('status must be text')
     .bail()
+    .trim()
     .isIn(['playing', 'ended'])
     .withMessage('status must be playing or ended'),
+  body('current_position')
+    .optional()
+    .isInt({ min: 1, max: 32767 })
+    .withMessage('current_position must be a positive whole number')
+    .bail()
+    .toInt(),
 ];
 
-module.exports = { codeParam, createRules, statusRules };
+const leaderboardRules = [
+  ...codeParam,
+  query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be from 1 to 100').toInt(),
+];
+
+module.exports = { codeParam, createRules, statusRules, leaderboardRules };

@@ -6,6 +6,8 @@ module.exports = (sequelize, DataTypes) =>
       join_code: { type: DataTypes.STRING(6), allowNull: false },
       set_id: { type: DataTypes.INTEGER, allowNull: false },
       status: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'waiting' },
+      current_position: { type: DataTypes.SMALLINT, allowNull: false, defaultValue: 0 },
+      question_started_at: { type: DataTypes.DATE, allowNull: true },
       started_at: { type: DataTypes.DATE },
       ended_at: { type: DataTypes.DATE },
     },

@@ -37,4 +37,11 @@ module.exports = {
     code: 'USERNAME_TAKEN',
     message: 'An account with this username already exists.',
   },
+
+  // Unique constraint on answers: one answer per player per question.
+  uq_one_answer_per_question: {
+    status: 409,
+    code: 'ANSWER_ALREADY_RECORDED',
+    message: 'You have already answered this question.',
+  },
 };

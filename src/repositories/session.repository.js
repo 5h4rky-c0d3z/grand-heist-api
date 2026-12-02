@@ -1,10 +1,22 @@
-const { GameSession, QuestionSet } = require('../models');
+const { GameSession, QuestionSet, Player } = require('../models');
 
-// A session with its question set loaded (the set tells us the host), or null.
+// A session with its question set and players loaded, or null.
 function findByCode(code) {
   return GameSession.findOne({
     where: { join_code: code },
-    include: [{ model: QuestionSet, as: 'questionSet' }],
+    include: [
+      { model: QuestionSet, as: 'questionSet' },
+      { model: Player, as: 'players' },
+    ],
+  });
+}
+
+// Lock just the session row so answers and host updates use the same game state.
+function lockByCode(code, transaction) {
+  return GameSession.findOne({
+    where: { join_code: code },
+    transaction,
+    lock: transaction.LOCK.UPDATE,
   });
 }
 
@@ -18,8 +30,8 @@ function create(data) {
   return GameSession.create(data);
 }
 
-function update(session, changes) {
-  return session.update(changes);
+function update(session, changes, options) {
+  return session.update(changes, options);
 }
 
-module.exports = { findByCode, codeExists, create, update };
+module.exports = { findByCode, lockByCode, codeExists, create, update };
