@@ -63,6 +63,15 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Evidence: Helmet and CORS `1d84dff`, database configuration `48533a0`, Render startup `57d7fea`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/5
 - AI tools: I used ChatGPT to prepare the Part A files and guide the Windows rehearsal. I ran the startup, login, health, and CORS checks locally.
 
+### Part B · Automated testing
+
+- Goal: Verify the current API with Jest unit tests and Supertest HTTP tests.
+- Verification: On Windows, 28 tests passed across 8 suites. Line coverage was 86.97%. The local Week 14 checker passed 45 checks with zero failures, including K (Tests) and L (CORS).
+- Design decision: Jest creates and rebuilds a separate database ending in `_test` so the tests have repeatable data and leave my development database intact.
+- Comparison with the original design: These tests verify the current timed-points implementation. My Sprint 1 design specifies vault-based coins, Stealth loss, and Escape. The gameplay correction will be tracked separately, with tests updated to match the restored rules.
+- Evidence: Test setup `5532ff8` and test suites `59134a2`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/6
+- AI tools: I used ChatGPT to prepare the test files and guide the verification. I ran Jest, coverage, and the course checker locally.
+
 ## M5 · API documentation and deployment
 
 ## M6 · The SE1 portfolio and the release

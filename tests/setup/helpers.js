@@ -2,8 +2,8 @@
 const request = require('supertest');
 const app = require('../../src/app');
 
-// CHANGE THIS to the demo password your own seeder gives your test accounts (Week 12, Step 2).
-const DEMO_PASSWORD = 'Aklat-Demo-2026';
+// Password for the seeded local demo accounts.
+const DEMO_PASSWORD = "DemoPass#2026";
 
 // Logs in a seeded account and returns its "Authorization" header value.
 async function bearer(schoolId) {
@@ -12,4 +12,4 @@ async function bearer(schoolId) {
   return `Bearer ${res.body.token}`;
 }
 
-module.exports = { app, request, bearer };
+module.exports = { app, request, bearer, DEMO_PASSWORD };
