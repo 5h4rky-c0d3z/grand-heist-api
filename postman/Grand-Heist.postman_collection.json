@@ -2933,6 +2933,33 @@
           ]
         },
         {
+          "name": "Black Market is closed before the milestone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/market"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected response', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('MARKET_CLOSED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Host cannot skip question 2",
           "request": {
             "method": "PATCH",
@@ -3173,6 +3200,33 @@
                   "pm.test('Reward claimed', function () {",
                   "  pm.response.to.have.status(201);",
                   "  pm.expect(pm.response.json().coins).to.eql(100);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jun can view his held items",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/inventory"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
                   "});"
                 ]
               }

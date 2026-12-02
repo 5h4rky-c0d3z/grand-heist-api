@@ -109,6 +109,18 @@ async function requireSeat(sessionId, userId, options) {
   return player;
 }
 
+async function requireActivePlayer(code, user, transaction) {
+  const session = await findOrFail(code, transaction);
+  if (session.status !== 'playing') {
+    throw conflict('GAME_NOT_RUNNING', 'This game is not running.');
+  }
+  const player = await requireSeat(session.session_id, user.user_id, { transaction });
+  if (player.status !== 'active') {
+    throw conflict('PLAYER_NOT_ACTIVE', 'This player has already escaped or been busted.');
+  }
+  return { session, player };
+}
+
 async function getCurrentQuestion(code, user) {
   const session = await findOrFail(code);
   if (session.status !== 'playing') {
@@ -164,4 +176,4 @@ async function finalResults(code, user) {
   };
 }
 
-module.exports = { findOrFail, requireSeat, create, get, changeStatus, getCurrentQuestion, leaderboard, finalResults };
+module.exports = { findOrFail, requireSeat, create, get, requireActivePlayer, changeStatus, getCurrentQuestion, leaderboard, finalResults };

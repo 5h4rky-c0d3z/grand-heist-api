@@ -5,13 +5,14 @@ const questionRepository = require('../repositories/questions.repository');
 const vaultTiers = require('../repositories/vault-tier.repository');
 const rewardRepository = require('../repositories/rewards.repository');
 const rewards = require('./rewards.service');
+const effects = require('../repositories/effects.repository');
 const { sequelize } = require('../models');
 const { conflict, badRequest } = require('../errors/app-error');
 
 const BASE_COINS = 100;
 
-function resolveAnswer(player, tier, isCorrect) {
-  const coinsEarned = isCorrect ? Math.round(BASE_COINS * Number(tier.coin_multiplier)) : 0;
+function resolveAnswer(player, tier, isCorrect, buffMultiplier = 1) {
+  const coinsEarned = isCorrect ? Math.round(BASE_COINS * Number(tier.coin_multiplier) * buffMultiplier) : 0;
   const stealth = isCorrect ? player.stealth : Math.max(0, player.stealth - tier.stealth_penalty);
   const changes = {
     coins: player.coins + coinsEarned,
@@ -57,7 +58,8 @@ async function submitAnswer(code, user, questionId, choiceIndex) {
 
     const tier = await vaultTiers.findById(seat.tier_id, { transaction });
     const isCorrect = choiceIndex === question.correct_index;
-    const { coinsEarned, changes } = resolveAnswer(seat, tier, isCorrect);
+    const multiplier = isCorrect ? await effects.consumeCoinMultipliers(seat.player_id, transaction) : 1;
+    const { coinsEarned, changes } = resolveAnswer(seat, tier, isCorrect, multiplier);
     const answer = await answerRepository.create({
       player_id: seat.player_id,
       question_id: questionId,

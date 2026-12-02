@@ -2,6 +2,8 @@ const { Router } = require('express');
 const sessionController = require('../controllers/session.controller');
 const playerController = require('../controllers/player.controller');
 const rewardsController = require('../controllers/rewards.controller');
+const equipmentController = require('../controllers/equipment.controller');
+const equipmentRules = require('../validators/equipment.validator');
 const { claimRules } = require('../validators/reward.validator');
 const sessionRules = require('../validators/session.validator');
 const playerRules = require('../validators/player.validator');
@@ -36,7 +38,13 @@ router.patch('/:code/players/me', requireUser(),
   playerRules.actionRules, validate, playerController.act);
 
 router.post('/:code/rewards', requireUser(), claimRules, validate, rewardsController.claim);
-router.post('/:code/inventory/sell', requireUser(), claimRules, validate, rewardsController.sellPending);
+router.get('/:code/inventory', requireUser(), sessionRules.codeParam, validate, equipmentController.listInventory);
+router.post('/:code/inventory/sell', requireUser(), equipmentRules.sellRules, validate, rewardsController.sell);
+router.post('/:code/inventory/swap', requireUser(), equipmentRules.swapRules, validate, rewardsController.swap);
+router.post('/:code/inventory/:slot/use', requireUser(), equipmentRules.useRules, validate, equipmentController.use);
+router.get('/:code/market', requireUser(), sessionRules.codeParam, validate, equipmentController.listMarket);
+router.post('/:code/market/purchases', requireUser(), equipmentRules.purchaseRules, validate, equipmentController.purchase);
+router.post('/:code/attacks', requireUser(), equipmentRules.attackRules, validate, equipmentController.attack);
 
 // Players are a part of a session, so their URLs sit under it.
 router.post('/:code/players', requireUser(),

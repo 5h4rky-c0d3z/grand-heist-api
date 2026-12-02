@@ -50,7 +50,7 @@ function getOptions(offerId, transaction) {
 
 function listInventory(playerId, transaction) {
   return sequelize.query(
-    `SELECT i.item_id, i.slot_no, i.charges_left, ${equipmentColumns}
+    `SELECT i.item_id, i.slot_no, i.charges_left, i.armed_at, ${equipmentColumns}
       FROM inventory_items i JOIN equipment e USING (equipment_id) ${equipmentDetails}
       WHERE i.player_id = :playerId ORDER BY i.slot_no`,
     { type: QueryTypes.SELECT, replacements: { playerId }, transaction }
@@ -71,4 +71,60 @@ function markChosen(offerId, transaction) {
   });
 }
 
-module.exports = { listEquipment, createOffer, findPendingOffer, getOptions, listInventory, storeItem, markChosen };
+function deleteItem(itemId, transaction) {
+  return sequelize.query('DELETE FROM inventory_items WHERE item_id = :itemId', {
+    replacements: { itemId }, transaction,
+  });
+}
+
+function armItem(itemId, armedAt, transaction) {
+  return sequelize.query('UPDATE inventory_items SET armed_at = :armedAt WHERE item_id = :itemId', {
+    replacements: { itemId, armedAt }, transaction,
+  });
+}
+
+function spendCharge(itemId, transaction) {
+  return sequelize.query('UPDATE inventory_items SET charges_left = charges_left - 1 WHERE item_id = :itemId', {
+    replacements: { itemId }, transaction,
+  });
+}
+
+function listMarket(sessionId, transaction) {
+  return sequelize.query(
+    `SELECT l.listing_id, l.stock, ${equipmentColumns}
+      FROM shop_listings l JOIN equipment e USING (equipment_id) ${equipmentDetails}
+      WHERE l.session_id = :sessionId ORDER BY l.listing_id`,
+    { type: QueryTypes.SELECT, replacements: { sessionId }, transaction }
+  );
+}
+
+function openMarket(sessionId, transaction) {
+  return sequelize.query(
+    `INSERT INTO shop_listings (session_id, equipment_id, stock)
+      SELECT :sessionId, equipment_id, initial.stock FROM equipment
+      JOIN (VALUES ('Coin Pouch', 5), ('Vault Shield', 3), ('Double Take', 3), ('Pickpocket', 2))
+        AS initial(name, stock) USING (name)
+      ON CONFLICT (session_id, equipment_id) DO NOTHING`,
+    { replacements: { sessionId }, transaction }
+  );
+}
+
+async function removeStock(listingId, transaction) {
+  const [listing] = await sequelize.query(
+    'UPDATE shop_listings SET stock = stock - 1 WHERE listing_id = :listingId AND stock > 0 RETURNING stock',
+    { type: QueryTypes.SELECT, replacements: { listingId }, transaction }
+  );
+  return listing || null;
+}
+
+async function countAnswers(playerId, transaction) {
+  const [result] = await sequelize.query('SELECT COUNT(*) AS count FROM answers WHERE player_id = :playerId', {
+    type: QueryTypes.SELECT, replacements: { playerId }, transaction,
+  });
+  return Number(result.count);
+}
+
+module.exports = {
+  listEquipment, createOffer, findPendingOffer, getOptions, listInventory, storeItem, markChosen,
+  deleteItem, armItem, spendCharge, listMarket, openMarket, removeStock, countAnswers,
+};
