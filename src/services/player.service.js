@@ -3,6 +3,8 @@ const playerRepository = require('../repositories/player.repository');
 const vaultTierRepository = require('../repositories/vault-tier.repository');
 const questionRepository = require('../repositories/questions.repository');
 const answerRepository = require('../repositories/answers.repository');
+const rewardRepository = require('../repositories/rewards.repository');
+const rewards = require('./rewards.service');
 const { sequelize } = require('../models');
 const { conflict } = require('../errors/app-error');
 const { max_players: MAX_PLAYERS } = require('../config/game-info');
@@ -63,7 +65,11 @@ function playerProgress(player, tier) {
 async function progress(code, user) {
   const session = await sessionService.findOrFail(code);
   const player = await sessionService.requireSeat(session.session_id, user.user_id);
-  return playerProgress(player, await vaultTierRepository.findById(player.tier_id));
+  const tier = await vaultTierRepository.findById(player.tier_id);
+  const reward_offer = session.status === 'playing' && player.status === 'active'
+    ? await rewards.pendingOffer(player.player_id)
+    : null;
+  return { ...playerProgress(player, tier), reward_offer };
 }
 
 async function act(code, action, user) {
@@ -92,6 +98,10 @@ async function act(code, action, user) {
     const question = await questionRepository.findBySetIdAndPosition(session.set_id, session.current_position, options);
     if (!question || !await answerRepository.findByPlayerAndQuestion(player.player_id, question.question_id, options)) {
       throw conflict('ANSWER_REQUIRED', 'Answer the current question before changing vaults or escaping.');
+    }
+
+    if (await rewardRepository.findPendingOffer(player.player_id, transaction)) {
+      throw conflict('REWARD_PENDING', 'Claim your pending reward before changing vaults or escaping.');
     }
 
     const changes = nextTier

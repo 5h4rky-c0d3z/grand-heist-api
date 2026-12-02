@@ -34,6 +34,16 @@ async function createGame(title, questionCount = 1) {
   return { code: session.body.code, path: api + '/sessions/' + session.body.code, questionId: questionIds[0], questionIds };
 }
 
+
+async function claimReward(path, token, rewardOffer, name) {
+  const option = rewardOffer.options.find((item) => item.name === name)
+    || rewardOffer.options.find((item) => !['Coin Pouch', 'Loot Box'].includes(item.name));
+  const result = await request(app).post(path + '/rewards').set('Authorization', token)
+    .send({ offer_id: rewardOffer.offer_id, option_index: option.option_index });
+  expect(result.status).toBe(201);
+  return result;
+}
+
 test('a missing session returns its specific code', async () => {
   const res = await request(app).get(api + '/sessions/999999').set('Authorization', host);
   expect(res.status).toBe(404);
@@ -72,6 +82,10 @@ test('a two-player game can rejoin, score, rank, and report completed players', 
   const correct = await answer(jun, 0);
   expect(correct.status).toBe(201);
   expect(correct.body).toMatchObject({ coins_earned: 100, coins: 100, stealth: 100, vault: 'EASY' });
+  expect(correct.body.reward_offer.options).toHaveLength(3);
+  expect(new Set(correct.body.reward_offer.options.map(({ equipment_id }) => equipment_id)).size).toBe(3);
+  const claim = await claimReward(path, jun, correct.body.reward_offer);
+  expect(claim.body.coins).toBe(100);
   const duplicate = await answer(jun, 0);
   expect(duplicate.status).toBe(409);
   expect(duplicate.body.error.code).toBe('ANSWER_ALREADY_RECORDED');
@@ -118,9 +132,17 @@ test('a player unlocks Normal after three answers, then banks the coins by escap
     if (index > 0) {
       expect((await asHost(request(app).patch(path)).send({ current_position: index + 1 })).status).toBe(200);
     }
-    const answer = await asJun(request(app).post(path + '/answers')).send({ question_id: id, choice_id: 0 });
+    // Freeze only equipment draws in this test so four claims never fill the inventory.
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+    let answer;
+    try {
+      answer = await asJun(request(app).post(path + '/answers')).send({ question_id: id, choice_id: 0 });
+    } finally {
+      random.mockRestore();
+    }
     expect(answer.status).toBe(201);
     expect(answer.body.coins_earned).toBe(index === 3 ? 150 : 100);
+    await claimReward(path, jun, answer.body.reward_offer, 'Stealth Tonic');
     if (index === 2) {
       const move = await action('escalate');
       expect(move.status).toBe(200);
@@ -151,6 +173,7 @@ test('Stealth reaching zero busts a player and prevents banking their coins', as
       .send({ question_id: id, choice_id: index === 0 ? 0 : 1 });
     expect(answer.status).toBe(201);
     expect(answer.body).toMatchObject({ coins: 100, stealth: 100 - index * 10 });
+    if (index === 0) await claimReward(path, jun, answer.body.reward_offer);
   }
 
   const escape = await asJun(request(app).patch(path + '/players/me')).send({ action: 'escape' });
@@ -161,4 +184,81 @@ test('Stealth reaching zero busts a player and prevents banking their coins', as
   const results = await asJun(request(app).get(path + '/results'));
   expect(results.status).toBe(200);
   expect(results.body.players).toEqual([{ nickname: 'Jun', status: 'busted', score: 0, rank: null }]);
+});
+
+test('a pending reward survives invalid input and can be claimed only once', async () => {
+  const { path, questionId } = await createGame('Vault Rewards Suite');
+  const asJun = (req) => req.set('Authorization', jun);
+  const asHost = (req) => req.set('Authorization', host);
+  expect((await asJun(request(app).post(path + '/players')).send({ nickname: 'Jun' })).status).toBe(201);
+  expect((await asHost(request(app).patch(path)).send({ status: 'playing' })).status).toBe(200);
+
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+  let answer;
+  try {
+    answer = await asJun(request(app).post(path + '/answers')).send({ question_id: questionId, choice_id: 0 });
+  } finally {
+    random.mockRestore();
+  }
+  expect(answer.status).toBe(201);
+  const offer = answer.body.reward_offer;
+  const progress = await asJun(request(app).get(path + '/players/me'));
+  expect(progress.body.reward_offer).toEqual(offer);
+  const escape = await asJun(request(app).patch(path + '/players/me')).send({ action: 'escape' });
+  expect(escape.status).toBe(409);
+  expect(escape.body.error.code).toBe('REWARD_PENDING');
+
+  const invalid = await asJun(request(app).post(path + '/rewards')).send({ offer_id: offer.offer_id, option_index: 4 });
+  expect(invalid.status).toBe(400);
+
+  const claimed = await claimReward(path, jun, offer, 'Coin Pouch');
+  expect(claimed.body).toMatchObject({ coins: 250, inventory_slot: null });
+  const repeated = await asJun(request(app).post(path + '/rewards')).send({ offer_id: offer.offer_id, option_index: 1 });
+  expect(repeated.status).toBe(409);
+  expect(repeated.body.error.code).toBe('NO_PENDING_REWARD');
+  const updated = await asJun(request(app).get(path + '/players/me'));
+  expect(updated.body).toMatchObject({ coins: 250, reward_offer: null });
+  expect((await asHost(request(app).patch(path)).send({ status: 'ended' })).status).toBe(200);
+});
+
+test('a reward that cannot fit can be sold to clear the pending offer', async () => {
+  const { path, questionId } = await createGame('Vault Full Inventory Suite');
+  const asJun = (req) => req.set('Authorization', jun);
+  const asHost = (req) => req.set('Authorization', host);
+  const seat = await asJun(request(app).post(path + '/players')).send({ nickname: 'Jun' });
+  expect(seat.status).toBe(201);
+  await sequelize.query(
+    `INSERT INTO inventory_items (player_id, equipment_id, slot_no)
+       SELECT :playerId, equipment_id, slot FROM equipment CROSS JOIN generate_series(1, 3) AS slot
+       WHERE name = 'Double Take'`,
+    { replacements: { playerId: seat.body.player_id } }
+  );
+  expect((await asHost(request(app).patch(path)).send({ status: 'playing' })).status).toBe(200);
+
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0.99);
+  let answer;
+  try {
+    answer = await asJun(request(app).post(path + '/answers')).send({ question_id: questionId, choice_id: 0 });
+  } finally {
+    random.mockRestore();
+  }
+  expect(answer.status).toBe(201);
+  const offer = answer.body.reward_offer;
+  const [chosen] = offer.options;
+  expect(chosen.equipment_type).toBe('SPECIAL');
+  const selection = { offer_id: offer.offer_id, option_index: chosen.option_index };
+  const blocked = await asJun(request(app).post(path + '/rewards')).send(selection);
+  expect(blocked.status).toBe(409);
+  expect(blocked.body.error.code).toBe('INVENTORY_FULL');
+  const sold = await asJun(request(app).post(path + '/inventory/sell')).send(selection);
+  expect(sold.status).toBe(200);
+  expect(sold.body).toMatchObject({ coins: 100 + chosen.sell_value, inventory_slot: null });
+  const retry = await asJun(request(app).post(path + '/inventory/sell')).send(selection);
+  expect(retry.status).toBe(409);
+  expect(retry.body.error.code).toBe('NO_PENDING_REWARD');
+
+  const escape = await asJun(request(app).patch(path + '/players/me')).send({ action: 'escape' });
+  expect(escape.status).toBe(200);
+  expect(escape.body.final_score).toBe(100 + chosen.sell_value);
+  expect((await asHost(request(app).patch(path)).send({ status: 'ended' })).status).toBe(200);
 });

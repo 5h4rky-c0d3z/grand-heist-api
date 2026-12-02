@@ -3132,6 +3132,47 @@
                   "pm.test('Expected response', function () {",
                   "  pm.response.to.have.status(201);",
                   "  pm.expect(pm.response.json().coins_earned).to.eql(100);",
+                  "  const offer = pm.response.json().reward_offer;",
+                  "  pm.expect(offer.options).to.have.lengthOf(3);",
+                  "  pm.expect(new Set(offer.options.map(item => item.equipment_id)).size).to.eql(3);",
+                  "  const option = offer.options.find(item => !['Coin Pouch', 'Loot Box'].includes(item.name));",
+                  "  pm.collectionVariables.set('offer1', offer.offer_id);",
+                  "  pm.collectionVariables.set('rewardOption1', option.option_index);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jun claims one reward for question 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/rewards",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"offer_id\":{{offer1}},\"option_index\":{{rewardOption1}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reward claimed', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().coins).to.eql(100);",
                   "});"
                 ]
               }
@@ -3303,6 +3344,47 @@
                   "pm.test('Expected response', function () {",
                   "  pm.response.to.have.status(201);",
                   "  pm.expect(pm.response.json().coins_earned).to.eql(100);",
+                  "  const offer = pm.response.json().reward_offer;",
+                  "  pm.expect(offer.options).to.have.lengthOf(3);",
+                  "  pm.expect(new Set(offer.options.map(item => item.equipment_id)).size).to.eql(3);",
+                  "  const option = offer.options.find(item => !['Coin Pouch', 'Loot Box'].includes(item.name));",
+                  "  pm.collectionVariables.set('offer2', offer.offer_id);",
+                  "  pm.collectionVariables.set('rewardOption2', option.option_index);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jun claims one reward for question 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/rewards",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"offer_id\":{{offer2}},\"option_index\":{{rewardOption2}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reward claimed', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().coins).to.eql(200);",
                   "});"
                 ]
               }
