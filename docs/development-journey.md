@@ -43,12 +43,12 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Dates worked: Dec 1, 2026 · Time spent: ~3 hours
 - Goal: Finish and verify a two-player Grand Heist game from session start through Hub results.
 - What I verified: The current-question endpoint returns choice text and indexes. The server times and scores answers, rejects a second answer with 409, and reports completed games through /results.
-- Evidence: Gameplay commit `f391809`, Postman commit `aef7af3`, and [PR link after opening it].
+- Evidence: Gameplay commit `f391809`, Postman commit `aef7af3`, and https://github.com/5h4rky-c0d3z/grand-heist-api/pull/4.
 - Problem and fix: The current-question response returned empty choice objects. The response now maps the choice fields once, and the Newman run verified the output.
 - Design decision: The answer and score update use one transaction so both changes succeed together. A player who answers every question counts as completed when the host closes the game.
 - Design changes: Added `current_position` and `question_started_at` to sessions. Added current_position and question_started_at to sessions. Added the current-question, answer submission, and leaderboard routes.
 - Verification: The local Week 13 checker passed 39 checks with zero failures. Newman passed 88 requests and 106 assertions. The checker reported a finished game with two completed players.
-- AI tools: [Record the assistance you used for this milestone as required by the module.]
+- AI tools: - I used OpenCode to draft and troubleshoot the initial gameplay implementation. I used ChatGPT to finish the Week 13 replacement files and consolidate the Postman collection. I applied the files and ran Newman and the Week 13 checker on my Windows PC myself.
 
 ## M4 · Automated tests and server preparation
 
