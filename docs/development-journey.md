@@ -90,6 +90,14 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Evidence: Rewards commit `209ae0a`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/8
 - AI tools: I used ChatGPT to prepare the reward flow and tests. I applied the files and ran the verification on my Windows PC.
 
+### Inventory, Black Market, and sabotage
+
+- Changes: Players can view, sell, swap, or use equipment in their three-slot inventory. The Black Market opens after every fifth answer and shares stock across the session. Pickpocket gives the player ten seconds to choose a rival, and shields and Reversal affect the outcome.
+- Design decision: If a purchase cannot fit in inventory, the API leaves both the player's coins and the market stock unchanged.
+- Verification: On Windows, 40 tests passed across 10 suites with 89.1% line coverage. The course checker passed 45 checks with zero failures. Postman passed 96 requests and 114 assertions.
+- Evidence: Gameplay commit `354e633`. [Add the PR link after opening it.]
+- AI tools: I used ChatGPT to prepare the gameplay changes and tests. I applied the changes and ran the verification on my Windows PC.
+
 ## M5 · API documentation and deployment
 
 ## M6 · The SE1 portfolio and the release

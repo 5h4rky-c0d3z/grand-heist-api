@@ -86,7 +86,13 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /api/v1/sessions/{code}/question | game host or active seated player | Read the current question and public choices | 200 (400, 401, 403, 404, 409) |
 | POST | /api/v1/sessions/{code}/answers | active seated player | Record one answer and resolve coins or Stealth | 201 (400, 401, 403, 404, 409) |
 | POST | /api/v1/sessions/{code}/rewards | active seated player | Claim one of three offered equipment choices | 201 (400, 401, 403, 404, 409) |
-| POST | /api/v1/sessions/{code}/inventory/sell | active seated player | Sell an option from a pending reward | 200 (400, 401, 403, 404, 409) |
+| GET | /api/v1/sessions/{code}/inventory | seated player | Read held items and their slots | 200 (400, 401, 403, 404) |
+| POST | /api/v1/sessions/{code}/inventory/sell | active seated player | Sell a held item or an option from a pending reward | 200 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/inventory/swap | active seated player | Sell a held item and replace it with a pending reward | 200 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/inventory/{slot}/use | active seated player | Apply or arm a held item | 200 (400, 401, 403, 404, 409) |
+| GET | /api/v1/sessions/{code}/market | active seated player | List Black Market items and stock during a milestone | 200 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/market/purchases | active seated player | Purchase one item from a listing | 201 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/attacks | active seated player | Resolve an armed item against a rival | 200 (400, 401, 403, 404, 409) |
 | GET | /api/v1/sessions/{code}/players/me | seated player | Read coins, Stealth, vault and status | 200 (400, 401, 403, 404) |
 | PATCH | /api/v1/sessions/{code}/players/me | active seated player | Escalate or escape | 200 (400, 401, 403, 404, 409) |
 | GET | /api/v1/sessions/{code}/results | game host or seated player | Read final rankings after the game ends | 200 (400, 401, 403, 404, 409) |
@@ -144,11 +150,29 @@ and the offer's `offer_id` to the rewards endpoint. The offer must be resolved
 before answering again, escalating, or escaping.
 
 Beneficial items apply immediately. Other items take one of three inventory
-slots, with at most two Defense items. If the selected item will not fit, the
-offer stays pending. The player can choose a different option or sell an
-option for its listed `sell_value` with the same `offer_id` and `option_index`
-at the inventory sell endpoint. Inventory listing, sales of held items,
-swap and use actions, the Black Market, and attacks remain pending.
+slots, with at most two Defense items. If an offered item cannot fit, the offer
+stays pending.
+
+### Inventory, the Black Market, and attacks
+
+- Sell a held item with `{"slot":2}`, or sell a pending option with its
+  `offer_id` and `option_index`. To swap, send all three fields to the swap
+  route. A swap banks the old item's sell value and places the new item in that slot.
+- Use a held item through its slot. A pending Buff or Anti-Debuff Potion can
+  also be used directly by adding `"use_now":true` when claiming it. Double Take
+  boosts the next three correct answers. If multiple buffs are active, the
+  strongest multiplier applies and each active buff uses one charge per correct answer.
+  Anti-Debuff removes active curses and is kept when there is nothing to remove.
+- The Black Market opens for each player after every fifth submitted answer
+  and closes after their next answer. Stock is shared across the session.
+  Send `{"listing_id":123}` to purchase an item. Beneficial purchases apply
+  immediately and other purchases require a suitable free slot.
+- Using Pickpocket arms it. Send `{"target_player_id":123}` within ten seconds.
+  An active matching shield spends one charge to block it. With no matching
+  shield, Reversal reflects the loss to the sender and is consumed.
+  A hit deducts 15% of the affected player's coins, rounded down.
+  The Sabotage item is consumed on resolution or forfeited when the server
+  next processes it after the deadline.
 
 ## Tables
 
