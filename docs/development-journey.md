@@ -79,7 +79,7 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Routes: Updated E10 (submit an answer) and added E11–E13 (escalate or escape, personal progress, and session results). When the host closes the game, active players bank their coins.
 - Verification: On Windows, 33 tests passed across 8 suites with 87.73% line coverage. The course checker passed 45 checks with zero failures. Postman passed 92 requests and 110 assertions, and the Hub reported two completed players.
 - Pending: Live reward offers and claiming, inventory actions, the Black Market, and attacks.
-- Evidence: Gameplay commit `3c0ff39`. [Add the PR link after opening it.]
+- Evidence: Gameplay commit `3c0ff39`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/7
 - AI tools: I used ChatGPT to compare the design with the API and prepare the gameplay fix and tests. I applied the changes and ran the verification on my Windows PC.
 
 ## M5 · API documentation and deployment
