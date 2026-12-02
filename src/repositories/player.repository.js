@@ -41,12 +41,17 @@ function bankActivePlayers(sessionId, transaction) {
   );
 }
 
+function findBySessionAndId(sessionId, playerId, transaction) {
+  return Player.findOne({ where: { session_id: sessionId, player_id: playerId }, transaction });
+}
+
 function update(player, changes, options) {
   return player.update(changes, options);
 }
 
 module.exports = {
   findSeat,
+  findBySessionAndId,
   bankActivePlayers,
   update,
   findPlayingSeatElsewhere,

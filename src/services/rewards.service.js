@@ -3,6 +3,7 @@ const { AppError, badRequest, conflict } = require('../errors/app-error');
 const rewards = require('../repositories/rewards.repository');
 const players = require('../repositories/player.repository');
 const sessions = require('./session.service');
+const { applyItem, storeEquipment } = require('./equipment.service');
 
 function drawOptions(catalogue, lootRate, random = Math.random) {
   if (catalogue.length < 3) {
@@ -36,41 +37,9 @@ async function pendingOffer(playerId, transaction) {
   return { ...offer, options: await rewards.getOptions(offer.offer_id, transaction) };
 }
 
-function applyBeneficial(player, effect) {
-  switch (effect.benefit_kind) {
-    case 'COINS':
-      return { coins: player.coins + effect.amount };
-    case 'STEALTH':
-      return { stealth: Math.min(100, player.stealth + effect.amount) };
-    case 'LOOT_BOX':
-      return { coins: player.coins + 50 + Math.floor(Math.random() * (effect.amount - 49)) };
-    default:
-      throw new Error('Unknown beneficial equipment effect.');
-  }
-}
-
-async function storeEquipment(playerId, option, transaction) {
-  const items = await rewards.listInventory(playerId, transaction);
-  const slot = [1, 2, 3].find((index) => !items.some((item) => item.slot_no === index));
-  const defenseCount = items.filter((item) => item.equipment_type === 'DEFENSE').length;
-  if (!slot || (option.equipment_type === 'DEFENSE' && defenseCount >= 2)) {
-    throw conflict('INVENTORY_FULL', 'This reward is still pending because it cannot fit in your inventory.');
-  }
-  const charges = option.equipment_type === 'DEFENSE' ? option.effect.max_charges : 1;
-  await rewards.storeItem(playerId, option.equipment_id, slot, charges, transaction);
-  return slot;
-}
-
-async function resolvePendingReward(code, user, optionIndex, offerId, resolution) {
+async function resolvePendingReward(code, user, optionIndex, offerId, resolution, slotToReplace) {
   return sequelize.transaction(async (transaction) => {
-    const session = await sessions.findOrFail(code, transaction);
-    if (session.status !== 'playing') {
-      throw conflict('GAME_NOT_RUNNING', 'This game is not running.');
-    }
-    const player = await sessions.requireSeat(session.session_id, user.user_id, { transaction });
-    if (player.status !== 'active') {
-      throw conflict('PLAYER_NOT_ACTIVE', 'Only active players can claim rewards.');
-    }
+    const { player } = await sessions.requireActivePlayer(code, user, transaction);
 
     const offer = await pendingOffer(player.player_id, transaction);
     if (!offer || (offerId !== undefined && offer.offer_id !== offerId)) {
@@ -82,8 +51,19 @@ async function resolvePendingReward(code, user, optionIndex, offerId, resolution
     let slot = null;
     if (resolution === 'sell') {
       await players.update(player, { coins: player.coins + option.sell_value }, { transaction });
-    } else if (option.equipment_type === 'BENEFICIAL') {
-      await players.update(player, applyBeneficial(player, option.effect), { transaction });
+    } else if (resolution === 'swap') {
+      if (option.equipment_type === 'BENEFICIAL') {
+        throw badRequest('USE_REWARD_DIRECTLY', 'Beneficial items apply immediately when claimed.');
+      }
+      const items = await rewards.listInventory(player.player_id, transaction);
+      const held = items.find((item) => item.slot_no === slotToReplace);
+      if (!held) throw new AppError(404, 'ITEM_NOT_FOUND', 'That inventory slot is empty.');
+      if (held.armed_at) throw conflict('ITEM_ARMED', 'Resolve the armed item before swapping it.');
+      await rewards.deleteItem(held.item_id, transaction);
+      slot = await storeEquipment(player.player_id, option, transaction, held.slot_no);
+      await players.update(player, { coins: player.coins + held.sell_value }, { transaction });
+    } else if (resolution === 'use' || option.equipment_type === 'BENEFICIAL') {
+      await applyItem(player, option, transaction);
     } else {
       slot = await storeEquipment(player.player_id, option, transaction);
     }
@@ -93,12 +73,16 @@ async function resolvePendingReward(code, user, optionIndex, offerId, resolution
   });
 }
 
-function claim(code, user, optionIndex, offerId) {
-  return resolvePendingReward(code, user, optionIndex, offerId, 'claim');
+function claim(code, user, optionIndex, offerId, useNow = false) {
+  return resolvePendingReward(code, user, optionIndex, offerId, useNow ? 'use' : 'claim');
 }
 
 function sellPending(code, user, optionIndex, offerId) {
   return resolvePendingReward(code, user, optionIndex, offerId, 'sell');
 }
 
-module.exports = { drawOptions, createOffer, pendingOffer, claim, sellPending };
+function swap(code, user, optionIndex, offerId, slot) {
+  return resolvePendingReward(code, user, optionIndex, offerId, 'swap', slot);
+}
+
+module.exports = { drawOptions, createOffer, pendingOffer, claim, sellPending, swap };
