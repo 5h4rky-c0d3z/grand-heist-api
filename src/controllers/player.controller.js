@@ -29,4 +29,14 @@ async function list(req, res) {
   res.status(200).json(players.map(toJson));
 }
 
-module.exports = { join, list };
+async function progress(req, res) {
+  const { code } = matchedData(req);
+  res.status(200).json(await playerService.progress(code, req.user));
+}
+
+async function act(req, res) {
+  const { code, action } = matchedData(req);
+  res.status(200).json(await playerService.act(code, action, req.user));
+}
+
+module.exports = { join, list, progress, act };

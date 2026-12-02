@@ -7,7 +7,7 @@ function findSeat(sessionId, userId, options = {}) {
 }
 
 // A seat of this account in ANOTHER game that is 'playing', or null.
-function findPlayingSeatElsewhere(userId, sessionId) {
+function findPlayingSeatElsewhere(userId, sessionId, options = {}) {
   return Player.findOne({
     where: { user_id: userId, session_id: { [Op.ne]: sessionId } },
     include: [{
@@ -15,11 +15,12 @@ function findPlayingSeatElsewhere(userId, sessionId) {
       where: { status: 'playing' },
       attributes: ['join_code'],
     }],
+    ...options,
   });
 }
 
-function countBySession(sessionId) {
-  return Player.count({ where: { session_id: sessionId } });
+function countBySession(sessionId, options = {}) {
+  return Player.count({ where: { session_id: sessionId }, ...options });
 }
 
 function findAllBySession(sessionId) {
@@ -29,30 +30,25 @@ function findAllBySession(sessionId) {
   });
 }
 
-function create(data) {
-  return Player.create(data);
+function create(data, options) {
+  return Player.create(data, options);
 }
 
-function markCompleted(sessionId, setId, questionCount, transaction) {
-  return sequelize.query(
-    `UPDATE players AS p
-      SET status = 'escaped'
-      WHERE p.session_id = :sessionId AND p.status = 'active'
-        AND (SELECT COUNT(*) FROM answers AS a
-          JOIN questions AS q ON q.question_id = a.question_id
-          WHERE a.player_id = p.player_id AND q.set_id = :setId) = :questionCount`,
-    { replacements: { sessionId, setId, questionCount }, transaction }
+function bankActivePlayers(sessionId, transaction) {
+  return Player.update(
+    { status: 'escaped', final_score: sequelize.col('coins') },
+    { where: { session_id: sessionId, status: 'active' }, transaction }
   );
 }
 
-function addScore(player, points, transaction) {
-  return player.increment('final_score', { by: points, transaction });
+function update(player, changes, options) {
+  return player.update(changes, options);
 }
 
 module.exports = {
   findSeat,
-  markCompleted,
-  addScore,
+  bankActivePlayers,
+  update,
   findPlayingSeatElsewhere,
   countBySession,
   findAllBySession,

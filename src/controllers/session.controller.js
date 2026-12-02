@@ -49,7 +49,7 @@ async function changeStatus(req, res) {
 // The current question and its choices, NEVER is_correct or correct_index.
 async function question(req, res) {
   const { code } = matchedData(req, { locations: ['params'] });
-  const questionData = await sessionService.getCurrentQuestion(code);
+  const questionData = await sessionService.getCurrentQuestion(code, req.user);
   res.status(200).json(toQuestionJson(questionData));
 }
 
@@ -58,4 +58,9 @@ async function leaderboard(req, res) {
   res.status(200).json(await sessionService.leaderboard(code, limit));
 }
 
-module.exports = { create, get, changeStatus, question, leaderboard };
+async function finalResults(req, res) {
+  const { code } = matchedData(req);
+  res.status(200).json(await sessionService.finalResults(code, req.user));
+}
+
+module.exports = { create, get, changeStatus, question, leaderboard, finalResults };
