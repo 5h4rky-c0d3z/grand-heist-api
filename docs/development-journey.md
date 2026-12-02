@@ -82,6 +82,14 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Evidence: Gameplay commit `3c0ff39`. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/7
 - AI tools: I used ChatGPT to compare the design with the API and prepare the gameplay fix and tests. I applied the changes and ran the verification on my Windows PC.
 
+### Live equipment rewards
+
+- Changes: A correct answer now offers three distinct equipment choices. Beneficial items apply immediately. Other items go into inventory if there is room.
+- Design decision: A player can sell an option from a pending offer if it cannot fit in their inventory. This resolves the offer so they can keep playing.
+- Verification: On Windows, 37 tests passed across 9 suites with 88.33% line coverage. The course checker passed 45 checks with zero failures. Postman passed 94 requests and 112 assertions.
+- Evidence: Rewards commit `209ae0a`. [Add the PR link after opening it.]
+- AI tools: I used ChatGPT to prepare the reward flow and tests. I applied the files and ran the verification on my Windows PC.
+
 ## M5 · API documentation and deployment
 
 ## M6 · The SE1 portfolio and the release

@@ -85,6 +85,8 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /api/v1/sessions/{code}/players | any known account | List players and scores | 200 (400, 401, 404) |
 | GET | /api/v1/sessions/{code}/question | game host or active seated player | Read the current question and public choices | 200 (400, 401, 403, 404, 409) |
 | POST | /api/v1/sessions/{code}/answers | active seated player | Record one answer and resolve coins or Stealth | 201 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/rewards | active seated player | Claim one of three offered equipment choices | 201 (400, 401, 403, 404, 409) |
+| POST | /api/v1/sessions/{code}/inventory/sell | active seated player | Sell an option from a pending reward | 200 (400, 401, 403, 404, 409) |
 | GET | /api/v1/sessions/{code}/players/me | seated player | Read coins, Stealth, vault and status | 200 (400, 401, 403, 404) |
 | PATCH | /api/v1/sessions/{code}/players/me | active seated player | Escalate or escape | 200 (400, 401, 403, 404, 409) |
 | GET | /api/v1/sessions/{code}/results | game host or seated player | Read final rankings after the game ends | 200 (400, 401, 403, 404, 409) |
@@ -134,8 +136,19 @@ player can send `{"action":"escape"}` to lock in their coins, or
 current vault. Escalation moves the player up one tier and resets their
 per-tier count. Staying in the same vault requires no request.
 
-The equipment catalogue, rewards, inventory, market, and attacks remain part
-of the design and seeded data. The runtime routes for those actions are pending.
+A correct answer returns a `reward_offer` containing three distinct equipment
+choices. Equipment priced at 150 coins or more is weighted by the current
+vault's loot rate. The player can also retrieve a pending offer in their
+personal progress response. Claim a choice by sending its `option_index` (1–3)
+and the offer's `offer_id` to the rewards endpoint. The offer must be resolved
+before answering again, escalating, or escaping.
+
+Beneficial items apply immediately. Other items take one of three inventory
+slots, with at most two Defense items. If the selected item will not fit, the
+offer stays pending. The player can choose a different option or sell an
+option for its listed `sell_value` with the same `offer_id` and `option_index`
+at the inventory sell endpoint. Inventory listing, sales of held items,
+swap and use actions, the Black Market, and attacks remain pending.
 
 ## Tables
 
