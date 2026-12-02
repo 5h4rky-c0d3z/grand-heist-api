@@ -4,8 +4,10 @@
 // dashboard, never in a file:  ADMIN_SCHOOL_ID  and  ADMIN_PASSWORD.
 const { User, sequelize } = require('../src/models');
 const password = require('../src/security/password');
+const vaultTiers = require('../src/repositories/vault-tier.repository');
 
 async function main() {
+  await vaultTiers.ensureDefaults();
   const schoolId = process.env.ADMIN_SCHOOL_ID;
   const plain = process.env.ADMIN_PASSWORD;
   if (!schoolId || !plain) {

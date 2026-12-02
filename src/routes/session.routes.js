@@ -22,8 +22,16 @@ router.get('/:code/question', requireUser(),
 router.get('/:code/leaderboard', requireUser(),
   sessionRules.leaderboardRules, validate, sessionController.leaderboard);
 
+router.get('/:code/results', requireUser(),
+  sessionRules.codeParam, validate, sessionController.finalResults);
+
 // Submit an answer to the current question.
 router.use('/:code/answers', require('./answers.routes'));
+
+router.get('/:code/players/me', requireUser(),
+  sessionRules.codeParam, validate, playerController.progress);
+router.patch('/:code/players/me', requireUser(),
+  playerRules.actionRules, validate, playerController.act);
 
 // Players are a part of a session, so their URLs sit under it.
 router.post('/:code/players', requireUser(),

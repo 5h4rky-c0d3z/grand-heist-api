@@ -15,4 +15,11 @@ const joinRules = [
     .withMessage('nickname must be 2 to 20 characters long'),
 ];
 
-module.exports = { joinRules };
+const actionRules = [
+  ...codeParam,
+  body('action')
+    .isIn(['escalate', 'escape'])
+    .withMessage('action must be escalate or escape'),
+];
+
+module.exports = { joinRules, actionRules };

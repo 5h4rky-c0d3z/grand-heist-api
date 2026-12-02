@@ -4,7 +4,7 @@ const questionRepository = require('../repositories/questions.repository');
 const playerRepository = require('../repositories/player.repository');
 const { rankPlayers } = require('./results.service');
 const { sequelize } = require('../models');
-const { notFound, forbidden, conflict, badRequest } = require('../errors/app-error');
+const { AppError, notFound, forbidden, conflict, badRequest } = require('../errors/app-error');
 
 const MAX_CODE_TRIES = 10;
 
@@ -85,8 +85,8 @@ async function changeStatus(code, newStatus, newPosition, user) {
 
     const now = new Date();
     const changes = newStatus === undefined ? {} : { status: newStatus };
-    const questionCount = await questionRepository.countBySet(session.set_id, { transaction });
     if (starting || newPosition !== undefined) {
+      const questionCount = await questionRepository.countBySet(session.set_id, { transaction });
       const position = starting ? 1 : newPosition;
       if (position > questionCount) {
         throw conflict('NO_MORE_QUESTIONS', 'There are no more questions.');
@@ -97,18 +97,28 @@ async function changeStatus(code, newStatus, newPosition, user) {
     if (starting) changes.started_at = now;
     if (ending) {
       changes.ended_at = now;
-      if (session.status === 'playing' && questionCount > 0) {
-        await playerRepository.markCompleted(session.session_id, session.set_id, questionCount, transaction);
-      }
+      await playerRepository.bankActivePlayers(session.session_id, transaction);
     }
     return sessionRepository.update(session, changes, { transaction });
   });
 }
 
-async function getCurrentQuestion(code) {
+async function requireSeat(sessionId, userId, options) {
+  const player = await playerRepository.findSeat(sessionId, userId, options);
+  if (!player) throw new AppError(403, 'NOT_SEATED', 'You are not seated in this game.');
+  return player;
+}
+
+async function getCurrentQuestion(code, user) {
   const session = await findOrFail(code);
   if (session.status !== 'playing') {
     throw conflict('GAME_NOT_RUNNING', 'This game is not running.');
+  }
+  if (session.questionSet.host_id !== user.user_id) {
+    const player = await requireSeat(session.session_id, user.user_id);
+    if (player.status !== 'active') {
+      throw conflict('PLAYER_NOT_ACTIVE', 'This player has already escaped or been busted.');
+    }
   }
   if (session.current_position < 1) {
     throw conflict('NO_MORE_QUESTIONS', 'There is no current question.');
@@ -120,18 +130,38 @@ async function getCurrentQuestion(code) {
   return question;
 }
 
-async function leaderboard(code, limit) {
-  const session = await findOrFail(code);
+async function rankSessionPlayers(session, final) {
   const players = await playerRepository.findAllBySession(session.session_id);
   const entries = players.map((player) => ({
     player_id: player.player_id,
     nickname: player.nickname,
-    score: player.final_score,
-    completed: true,
+    status: player.status,
+    score: player.status === 'active' ? player.coins : player.final_score,
+    completed: final ? player.status === 'escaped' : player.status !== 'busted',
   }));
-  return rankPlayers(entries).slice(0, limit).map(({ player_id, nickname, score, rank }) => ({
-    player_id, nickname, score, rank,
-  }));
+  return rankPlayers(entries);
 }
 
-module.exports = { findOrFail, create, get, changeStatus, getCurrentQuestion, leaderboard };
+async function leaderboard(code, limit) {
+  const session = await findOrFail(code);
+  const ranked = await rankSessionPlayers(session, session.status === 'ended');
+  return ranked.filter(({ rank }) => rank !== null).slice(0, limit)
+    .map(({ player_id, nickname, score, rank }) => ({ player_id, nickname, score, rank }));
+}
+
+async function finalResults(code, user) {
+  const session = await findOrFail(code);
+  if (session.questionSet.host_id !== user.user_id) {
+    await requireSeat(session.session_id, user.user_id);
+  }
+  if (session.status !== 'ended') {
+    throw conflict('RESULTS_NOT_READY', 'The host has not ended this game.');
+  }
+  const ranked = await rankSessionPlayers(session, true);
+  return {
+    session_code: session.join_code,
+    players: ranked.map(({ nickname, score, status, rank }) => ({ nickname, score, status, rank })),
+  };
+}
+
+module.exports = { findOrFail, requireSeat, create, get, changeStatus, getCurrentQuestion, leaderboard, finalResults };

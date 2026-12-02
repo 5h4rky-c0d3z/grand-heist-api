@@ -2871,6 +2871,33 @@
           ]
         },
         {
+          "name": "Jun reads his Easy vault progress",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/players/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.include({ vault: 'EASY', coins: 0, stealth: 100 });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Host starts the game",
           "request": {
             "method": "PATCH",
@@ -3103,8 +3130,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected response', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().points).to.be.greaterThan(0);",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().coins_earned).to.eql(100);",
                   "});"
                 ]
               }
@@ -3173,8 +3200,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected response', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().points).to.eql(0);",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().coins_earned).to.eql(0);",
                   "});"
                 ]
               }
@@ -3274,8 +3301,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected response', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().points).to.be.greaterThan(0);",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().coins_earned).to.eql(100);",
                   "});"
                 ]
               }
@@ -3309,8 +3336,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Expected response', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().points).to.eql(0);",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(pm.response.json().coins_earned).to.eql(0);",
                   "});"
                 ]
               }
@@ -3346,6 +3373,68 @@
                   "pm.test('Expected response', function () {",
                   "  pm.response.to.have.status(409);",
                   "  pm.expect(pm.response.json().error.code).to.eql('NO_MORE_QUESTIONS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Session results are unavailable before closure",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected response', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json().error.code).to.eql('RESULTS_NOT_READY');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jun escapes and banks 200 coins",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/players/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"action\": \"escape\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.include({ status: 'escaped', final_score: 200 });",
                   "});"
                 ]
               }
@@ -3437,6 +3526,33 @@
                   "pm.test('Expected response', function () {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json()).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Players can read final session results",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{playerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/sessions/{{gameCode}}/results"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected response', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().players[0]).to.include({ nickname: 'Jun', status: 'escaped', score: 200, rank: 1 });",
                   "});"
                 ]
               }

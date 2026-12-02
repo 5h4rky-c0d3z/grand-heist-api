@@ -13,21 +13,25 @@ beforeAll(async () => {
 });
 afterAll(() => sequelize.close());
 
-async function createGame(title) {
+async function createGame(title, questionCount = 1) {
   const set = await request(app).post(api + '/question-sets').set('Authorization', host).send({ title });
   expect(set.status).toBe(201);
-  const question = await request(app).post(api + '/question-sets/' + set.body.id + '/questions')
-    .set('Authorization', host).send({
-      question_text: 'Which vault opens first?',
-      question_type: 'MULTIPLE_CHOICE',
-      choices: ['Easy', 'Hard'],
-      correct_index: 0,
-      time_limit_sec: 60,
-    });
-  expect(question.status).toBe(201);
+  const questionIds = [];
+  for (let position = 1; position <= questionCount; position += 1) {
+    const question = await request(app).post(api + '/question-sets/' + set.body.id + '/questions')
+      .set('Authorization', host).send({
+        question_text: `Which vault opens at position ${position}?`,
+        question_type: 'MULTIPLE_CHOICE',
+        choices: ['Easy', 'Hard'],
+        correct_index: 0,
+        time_limit_sec: 60,
+      });
+    expect(question.status).toBe(201);
+    questionIds.push(question.body.id);
+  }
   const session = await request(app).post(api + '/sessions').set('Authorization', host).send({ set_id: set.body.id });
   expect(session.status).toBe(201);
-  return { code: session.body.code, path: api + '/sessions/' + session.body.code, questionId: question.body.id };
+  return { code: session.body.code, path: api + '/sessions/' + session.body.code, questionId: questionIds[0], questionIds };
 }
 
 test('a missing session returns its specific code', async () => {
@@ -66,22 +70,95 @@ test('a two-player game can rejoin, score, rank, and report completed players', 
   expect(playable.body).not.toHaveProperty('correct_index');
 
   const correct = await answer(jun, 0);
-  expect(correct.status).toBe(200);
-  expect(correct.body.points).toBeGreaterThan(0);
+  expect(correct.status).toBe(201);
+  expect(correct.body).toMatchObject({ coins_earned: 100, coins: 100, stealth: 100, vault: 'EASY' });
   const duplicate = await answer(jun, 0);
   expect(duplicate.status).toBe(409);
   expect(duplicate.body.error.code).toBe('ANSWER_ALREADY_RECORDED');
 
   const wrong = await answer(mia, 1);
-  expect(wrong.status).toBe(200);
-  expect(wrong.body.points).toBe(0);
+  expect(wrong.status).toBe(201);
+  expect(wrong.body).toMatchObject({ coins_earned: 0, coins: 0, stealth: 90 });
+  const unfinished = await request(app).get(path + '/results').set('Authorization', jun);
+  expect(unfinished.status).toBe(409);
+  expect(unfinished.body.error.code).toBe('RESULTS_NOT_READY');
   expect((await patch({ status: 'ended' })).status).toBe(200);
 
   const leaderboard = await request(app).get(path + '/leaderboard').set('Authorization', host);
   expect(leaderboard.status).toBe(200);
   expect(leaderboard.body.map(({ nickname, rank }) => [nickname, rank])).toEqual([['Jun', 1], ['Mia', 2]]);
+  const results = await request(app).get(path + '/results').set('Authorization', jun);
+  expect(results.status).toBe(200);
+  expect(results.body.players).toEqual([
+    { nickname: 'Jun', status: 'escaped', score: 100, rank: 1 },
+    { nickname: 'Mia', status: 'escaped', score: 0, rank: 2 },
+  ]);
   const hub = await request(app).get(api + '/results').set('X-Hub-Key', env.hubApiKey);
   expect(hub.status).toBe(200);
   const finished = hub.body.results.find((game) => game.session_code === code);
   expect(finished.players.filter((player) => player.completed)).toHaveLength(2);
+});
+
+test('a player unlocks Normal after three answers, then banks the coins by escaping', async () => {
+  const { path, questionIds } = await createGame('Vault Progress Suite', 4);
+  const asJun = (req) => req.set('Authorization', jun);
+  const asHost = (req) => req.set('Authorization', host);
+  const action = (value) => asJun(request(app).patch(path + '/players/me')).send({ action: value });
+
+  expect((await asJun(request(app).post(path + '/players')).send({ nickname: 'Jun' })).status).toBe(201);
+  const initial = await asJun(request(app).get(path + '/players/me'));
+  expect(initial.status).toBe(200);
+  expect(initial.body).toMatchObject({ coins: 0, stealth: 100, vault: 'EASY', status: 'active' });
+  expect((await asHost(request(app).patch(path)).send({ status: 'playing' })).status).toBe(200);
+
+  const early = await action('escalate');
+  expect(early.status).toBe(409);
+  expect(early.body.error.code).toBe('TIER_NOT_UNLOCKED');
+  for (const [index, id] of questionIds.entries()) {
+    if (index > 0) {
+      expect((await asHost(request(app).patch(path)).send({ current_position: index + 1 })).status).toBe(200);
+    }
+    const answer = await asJun(request(app).post(path + '/answers')).send({ question_id: id, choice_id: 0 });
+    expect(answer.status).toBe(201);
+    expect(answer.body.coins_earned).toBe(index === 3 ? 150 : 100);
+    if (index === 2) {
+      const move = await action('escalate');
+      expect(move.status).toBe(200);
+      expect(move.body).toMatchObject({ vault: 'NORMAL', answered_in_tier: 0 });
+    }
+  }
+  const escaped = await action('escape');
+  expect(escaped.status).toBe(200);
+  expect(escaped.body).toMatchObject({ coins: 450, final_score: 450, status: 'escaped' });
+  const repeat = await action('escape');
+  expect(repeat.status).toBe(409);
+  expect(repeat.body.error.code).toBe('PLAYER_NOT_ACTIVE');
+  expect((await asHost(request(app).patch(path)).send({ status: 'ended' })).status).toBe(200);
+});
+
+test('Stealth reaching zero busts a player and prevents banking their coins', async () => {
+  const { path, questionIds } = await createGame('Vault Bust Suite', 11);
+  const asJun = (req) => req.set('Authorization', jun);
+  const asHost = (req) => req.set('Authorization', host);
+  expect((await asJun(request(app).post(path + '/players')).send({ nickname: 'Jun' })).status).toBe(201);
+  expect((await asHost(request(app).patch(path)).send({ status: 'playing' })).status).toBe(200);
+
+  for (const [index, id] of questionIds.entries()) {
+    if (index > 0) {
+      expect((await asHost(request(app).patch(path)).send({ current_position: index + 1 })).status).toBe(200);
+    }
+    const answer = await asJun(request(app).post(path + '/answers'))
+      .send({ question_id: id, choice_id: index === 0 ? 0 : 1 });
+    expect(answer.status).toBe(201);
+    expect(answer.body).toMatchObject({ coins: 100, stealth: 100 - index * 10 });
+  }
+
+  const escape = await asJun(request(app).patch(path + '/players/me')).send({ action: 'escape' });
+  expect(escape.status).toBe(409);
+  expect(escape.body.error.code).toBe('PLAYER_NOT_ACTIVE');
+  expect((await asHost(request(app).patch(path)).send({ status: 'ended' })).status).toBe(200);
+
+  const results = await asJun(request(app).get(path + '/results'));
+  expect(results.status).toBe(200);
+  expect(results.body.players).toEqual([{ nickname: 'Jun', status: 'busted', score: 0, rank: null }]);
 });
