@@ -146,3 +146,22 @@ A correct answer received within the time limit earns `round(1000 × (1 − elap
 | npm run db:check | Counts the rows in every table |
 | npm run db:reset | Empties the database, rebuilds every table and reloads the seed data |
 | npm run check | Runs the same automatic check that GitHub runs after every push |
+## Run the tests
+
+Use Node.js 22 or newer and a running local PostgreSQL server. The Jest setup
+creates and rebuilds the database named by appending `_test` to `DB_NAME`.
+Configure your local `DB_*` values in `.env` and use a PostgreSQL account that can
+create databases. Clear `DATABASE_URL` before running Jest. Keep Render and
+rehearsal credentials in a separate terminal.
+
+Run the commands separately.
+
+```sh
+npm test
+npm run test:coverage
+```
+
+In Windows PowerShell use `npm.cmd test` and `npm.cmd run test:coverage`.
+The second command prints coverage and writes the HTML report to
+`coverage/index.html`. Test fixtures include the seeded demo accounts, and the
+HTTP suites exercise the real Express API with Supertest.
