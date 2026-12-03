@@ -107,6 +107,7 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Verification results were 44 Jest tests passed, 90.21% line coverage, and 114 Newman assertions passed across 96 requests. The Week 15 checker passed 48 checks. Check N is pending the live deployment URL in Part B.
 - Used AI to help prepare the implementation and tests. Applied the changes and ran the local checks and Swagger requests myself.
 - Evidence commits are `cf2b71a` for question-deck import/export and `ab97073` for OpenAPI and Swagger UI.
+- Pull request for API documentation and question-deck import/export. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/10
 
 ## M6 · The SE1 portfolio and the release
 
