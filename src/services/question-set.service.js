@@ -1,5 +1,6 @@
 const questionSetRepository = require('../repositories/question-set.repository');
-const { Question, QuestionChoice } = require('../models');
+const questionService = require('./questions.service');
+const { Question, QuestionChoice, sequelize } = require('../models');
 const { notFound, forbidden, conflict } = require('../errors/app-error');
 
 // Rule: a missing set is 404.
@@ -54,8 +55,36 @@ function get(id, user, includeQuestions = false) {
 }
 
 // Rule: the owner is the caller. A client never chooses it.
-function create(data, user) {
-  return questionSetRepository.create({ ...data, host_id: user.user_id });
+async function create(data, user) {
+  const values = { title: data.title, host_id: user.user_id };
+  if (data.questions === undefined) return questionSetRepository.create(values);
+
+  data.questions.forEach(questionService.assertCorrectChoice);
+  return sequelize.transaction(async (transaction) => {
+    const set = await questionSetRepository.create(values, { transaction });
+    const questions = [];
+    for (const question of data.questions) {
+      questions.push(await questionService.createWithChoices(set.set_id, question, { transaction }));
+    }
+    return { ...set.toJSON(), questions };
+  });
+}
+
+async function exportDeck(id, user) {
+  const set = await get(id, user, true);
+  if (!set.questions.length || set.questions.length > 50) {
+    throw conflict('SET_NOT_EXPORTABLE', 'An exported deck must contain 1 to 50 questions.');
+  }
+  return {
+    title: set.title,
+    questions: [...set.questions].sort((a, b) => a.question_id - b.question_id).map((question) => ({
+      question_text: question.question_text,
+      question_type: question.question_type,
+      correct_index: question.correct_index,
+      time_limit_sec: question.time_limit_sec,
+      choices: [...question.choices].sort((a, b) => a.choice_index - b.choice_index).map((choice) => choice.choice_text),
+    })),
+  };
 }
 
 async function findEditableOrFail(id, user) {
@@ -82,4 +111,4 @@ async function uploadCover(questionSet, picture) {
   return questionSetRepository.update(questionSet, { picture });
 }
 
-module.exports = { list, findAll, get, create, update, remove, uploadCover, findOrFail, findEditableOrFail };
+module.exports = { list, findAll, get, create, exportDeck, update, remove, uploadCover, findOrFail, findEditableOrFail };

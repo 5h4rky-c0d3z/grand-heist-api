@@ -1,4 +1,5 @@
 const { body, param, query } = require('express-validator');
+const { importRules } = require('./questions.validator');
 const { pageRules, sortRules } = require('./list.validator');
 
 // Data dictionary: title VARCHAR(80) NOT NULL.
@@ -22,7 +23,18 @@ const idParam = [
     .toInt(),
 ];
 
-const createRules = [title()];
+const createRules = [
+  title(),
+  body('questions').optional().isArray({ min: 1, max: 50 })
+    .withMessage('questions must contain 1 to 50 items'),
+  ...importRules,
+];
+
+const getRules = [
+  ...idParam,
+  query('include').optional().isIn(['questions']).withMessage('include must be questions'),
+  query('format').optional().isIn(['hub']).withMessage('format must be hub'),
+];
 
 // PATCH only has one changeable field, so title stays required.
 const updateRules = [...idParam, title()];
@@ -41,4 +53,4 @@ const listRules = [
     .withMessage('q must be at most 100 characters'),
 ];
 
-module.exports = { createRules, updateRules, idParam, listRules };
+module.exports = { createRules, getRules, updateRules, idParam, listRules };

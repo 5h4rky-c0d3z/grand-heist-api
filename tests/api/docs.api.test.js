@@ -26,5 +26,5 @@ test('every documented operation has a summary and at least one response', async
 test('GET /docs/ shows Swagger UI', async () => {
   const res = await request(app).get('/api/v1/docs/');
   expect(res.status).toBe(200);
-  expect(res.text).toMatch(/swagger/i);
+  expect(res.text).toMatch(/Grand Heist API docs/);
 });
