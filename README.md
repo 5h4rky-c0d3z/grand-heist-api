@@ -74,6 +74,16 @@ Deploy the `main` branch as a Render Blueprint using the root `render.yaml`. The
 - [Live health check](https://grand-heist-5h4rky-c0d3z.onrender.com/api/v1/health)
 - [Live Swagger UI](https://grand-heist-5h4rky-c0d3z.onrender.com/api/v1/docs/)
 
+## SE1 portfolio
+
+- [Technical specification](docs/technical-spec.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [API reference](docs/api-reference.md)
+- [User guide](docs/user-guide.md)
+- [SE2 frontend handoff](docs/se2-handoff.md)
+- [Diagrams](docs/diagrams/)
+- [Changelog](CHANGELOG.md)
+
 ## Endpoints (Hub Contract v1.3)
 
 Base URL: `http://localhost:3001/api/v1`

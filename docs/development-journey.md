@@ -117,5 +117,9 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Pull request for the Render deployment documentation. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/11
 
 ## M6 · The SE1 portfolio and the release
+- Generated the data dictionary from the local PostgreSQL schema and the API reference from OpenAPI. The dictionary covers 19 tables and the API reference covers 39 operations.
+- Completed the technical specification, user guide, and SE2 handoff. Added six diagrams of the implemented API and database in commit `76dc7a3`.
+- Used AI to help draft the portfolio documents and diagrams. Generated the reference files and applied the changes on my Windows machine.
+- The Week 16 checker passed all 55 checks (A–O), including all four portfolio checks.
 
 ## M7 · The Test Report
