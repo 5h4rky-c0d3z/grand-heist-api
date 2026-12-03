@@ -121,5 +121,6 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Completed the technical specification, user guide, and SE2 handoff. Added six diagrams of the implemented API and database in commit `76dc7a3`.
 - Used AI to help draft the portfolio documents and diagrams. Generated the reference files and applied the changes on my Windows machine.
 - The Week 16 checker passed all 55 checks (A–O), including all four portfolio checks.
+- Pull request for the SE1 portfolio. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/12
 
 ## M7 · The Test Report
