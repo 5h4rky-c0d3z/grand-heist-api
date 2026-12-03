@@ -51,6 +51,18 @@ npm run dev
 | JWT_EXPIRES_IN | 1h | How long login tokens are valid. |
 | CORS_ORIGINS | http://localhost:5173 | Comma-separated list of origins the CORS allow-list accepts. |
 
+## Interactive API documentation
+
+After starting the API locally, open [Swagger UI](http://localhost:3001/api/v1/docs/)
+or [download the OpenAPI document](http://localhost:3001/api/v1/openapi.json).
+Use the JWT from `POST /auth/login` in Swagger's bearerAuth authorization.
+
+Hosts can create a draft by posting a title to `/api/v1/question-sets` or
+import a deck by including an array of 1 to 50 questions. Each question uses
+`question_text`, `question_type`, `correct_index`, optional `time_limit_sec`,
+and 2 to 4 string choices. Read `GET /api/v1/question-sets/{id}?format=hub` to
+export a portable deck that the POST endpoint accepts.
+
 ## Endpoints (Hub Contract v1.3)
 
 Base URL: `http://localhost:3001/api/v1`
