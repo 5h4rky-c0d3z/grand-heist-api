@@ -2,17 +2,10 @@
 
 All notable changes, newest first.
 
-## [x.y.z] (Weeks 15 to 16): [Your summary]
-- [Your change]
+## 1.0.0 — SE1 release
 
-## [x.y.z] (Week 14): [Your summary]
-- [Your change]
-
-## [x.y.z] (Week 13): [Your summary]
-- [Your change]
-
-## [x.y.z] (Week 12): [Your summary]
-- [Your change]
-
-## 1.0.0 (Weeks 10 to 11): foundation
-- [Your change]
+- Built the Grand Heist API with account registration, role-based access, host-owned question decks, and multiplayer sessions.
+- Implemented vault scoring, Stealth penalties, escape and final rankings, three-choice rewards, inventory, the Black Market, and sabotage.
+- Added Hub-compatible results, question-deck import and export, OpenAPI documentation, and Swagger UI.
+- Deployed the API and PostgreSQL database to Render and verified a complete live game with two players.
+- Added Jest and Postman coverage, five portfolio documents, and six diagrams of the implemented system.

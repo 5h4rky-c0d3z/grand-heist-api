@@ -17,6 +17,8 @@
     "db:check": "node scripts/db-check.js",
     "check": "node scripts/ci-check.js",
     "test": "jest --runInBand",
+    "docs:dictionary": "node scripts/make-data-dictionary.js",
+    "docs:api": "node scripts/make-api-reference.js",
     "test:coverage": "jest --runInBand --coverage"
   },
   "engines": {
