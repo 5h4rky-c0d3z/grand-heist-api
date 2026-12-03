@@ -1,5 +1,9 @@
 # Grand Heist API
 
+[![CS 313 check](https://github.com/5h4rky-c0d3z/grand-heist-api/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/5h4rky-c0d3z/grand-heist-api/actions/workflows/check.yml)
+
+Live API: https://grand-heist-5h4rky-c0d3z.onrender.com/api/v1
+
 Backend API for **Grand Heist**, a tournament game for the SorSU Bulan Campus library.  
 CS 313 Software Engineering 1, A.Y. 2026-2027.
 
@@ -62,6 +66,13 @@ import a deck by including an array of 1 to 50 questions. Each question uses
 `question_text`, `question_type`, `correct_index`, optional `time_limit_sec`,
 and 2 to 4 string choices. Read `GET /api/v1/question-sets/{id}?format=hub` to
 export a portable deck that the POST endpoint accepts.
+
+## Deploying to Render
+
+Deploy the `main` branch as a Render Blueprint using the root `render.yaml`. The Blueprint provisions a Node web service and a PostgreSQL database. Set the requested environment variables in Render. At startup, the service runs migrations and initializes the admin account when its credentials are configured.
+
+- [Live health check](https://grand-heist-5h4rky-c0d3z.onrender.com/api/v1/health)
+- [Live Swagger UI](https://grand-heist-5h4rky-c0d3z.onrender.com/api/v1/docs/)
 
 ## Endpoints (Hub Contract v1.3)
 

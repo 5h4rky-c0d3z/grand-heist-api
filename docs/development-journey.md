@@ -109,6 +109,13 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Evidence commits are `cf2b71a` for question-deck import/export and `ab97073` for OpenAPI and Swagger UI.
 - Pull request for API documentation and question-deck import/export. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/10
 
+### Part B — Deployment to Render
+
+- Deployed `main` at `b4c6bfb` to Render on December 3, 2026. The live health check reported the database up. I verified admin login, host promotion, and a live game with two players.
+- Postman verified the Hub results for session `971707`. Runner One finished first with 100 points and Runner Two finished second with 0 points. Both were marked completed.
+- The Week 15 checker passed all 51 checks, including Swagger and OpenAPI (M) and all three live API checks (N).
+- Pull request for the Render deployment documentation. https://github.com/5h4rky-c0d3z/grand-heist-api/pull/11
+
 ## M6 · The SE1 portfolio and the release
 
 ## M7 · The Test Report
