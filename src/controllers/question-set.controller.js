@@ -35,9 +35,11 @@ async function list(req, res) {
 }
 
 async function get(req, res) {
-  const { id } = matchedData(req, { locations: ['params'] });
-  const includeQuestions = req.query.include === 'questions';
-  const questionSet = await questionSetService.get(id, req.user, includeQuestions);
+  const { id, include, format } = matchedData(req);
+  if (format === 'hub') {
+    return res.status(200).json(await questionSetService.exportDeck(id, req.user));
+  }
+  const questionSet = await questionSetService.get(id, req.user, include === 'questions');
   res.status(200).json(toJson(questionSet));
 }
 

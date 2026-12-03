@@ -46,31 +46,32 @@ async function create(setId, data, user) {
     throw conflict('QUESTION_SET_FROZEN', 'This question set is used in a game and cannot be changed.');
   }
 
-  // Exactly one correct choice.
+  assertCorrectChoice(data);
+  return sequelize.transaction((transaction) => createWithChoices(setId, data, { transaction }));
+}
+
+function assertCorrectChoice(data) {
   const correctCount = data.choices.filter((_, index) => index === data.correct_index).length;
   if (correctCount !== 1) {
     throw badRequest('QUESTION_MUST_HAVE_ONE_CORRECT', 'A question must have exactly one correct choice.');
   }
+}
 
-  return sequelize.transaction(async (t) => {
-    const question = await questionRepository.create({
-      set_id: setId,
-      question_text: data.question_text,
-      question_type: data.question_type,
-      correct_index: data.correct_index,
-      time_limit_sec: data.time_limit_sec,
-    }, { transaction: t });
-
-    // Server assigns positions: 0, 1, 2, ... ignoring any client-sent position.
-    const choices = data.choices.map((text, index) => ({
-      question_id: question.question_id,
-      choice_index: index,
-      choice_text: text,
-    }));
-    await questionChoiceRepository.replaceAll(question.question_id, choices, { transaction: t });
-
-    return { ...question.toJSON(), choices };
-  });
+async function createWithChoices(setId, data, options) {
+  const question = await questionRepository.create({
+    set_id: setId,
+    question_text: data.question_text,
+    question_type: data.question_type,
+    correct_index: data.correct_index,
+    time_limit_sec: data.time_limit_sec,
+  }, options);
+  const choices = data.choices.map((text, index) => ({
+    question_id: question.question_id,
+    choice_index: index,
+    choice_text: text,
+  }));
+  await questionChoiceRepository.replaceAll(question.question_id, choices, options);
+  return { ...question.toJSON(), choices };
 }
 
 // Update a question (text, type, correct index, time limit).
@@ -110,4 +111,4 @@ async function remove(setId, questionId, user) {
   return questionRepository.remove(question);
 }
 
-module.exports = { list, create, update, remove, findOrFail };
+module.exports = { list, create, assertCorrectChoice, createWithChoices, update, remove, findOrFail };

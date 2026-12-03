@@ -45,8 +45,8 @@ async function countSessions(setId) {
   return count;
 }
 
-function create(data) {
-  return QuestionSet.create(data);
+function create(data, options) {
+  return QuestionSet.create(data, options);
 }
 
 function update(questionSet, changes) {

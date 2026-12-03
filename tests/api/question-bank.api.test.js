@@ -72,3 +72,32 @@ test('a missing question set reports its specific error code', async () => {
   expect(res.status).toBe(404);
   expect(res.body.error.code).toBe('QUESTION_SET_NOT_FOUND');
 });
+
+test('a complete deck can be imported atomically and exported for another import', async () => {
+  const deck = {
+    title: 'Week 15 Portable Vault',
+    questions: [
+      { question_text: 'Which vault comes first?', question_type: 'MULTIPLE_CHOICE', correct_index: 0, time_limit_sec: 20, choices: ['Easy', 'Hard'] },
+      { question_text: 'Escaping banks coins.', question_type: 'TRUE_FALSE', correct_index: 0, time_limit_sec: 20, choices: ['True', 'False'] },
+    ],
+  };
+  const importDeck = (data) => request(app).post(base).set('Authorization', host).send(data);
+  const imported = await importDeck(deck);
+  expect(imported.status).toBe(201);
+  expect(imported.body.questions).toHaveLength(2);
+
+  const exported = await request(app).get(base + '/' + imported.body.id)
+    .query({ format: 'hub' }).set('Authorization', host);
+  expect(exported.status).toBe(200);
+  expect(exported.body).toEqual(deck);
+
+  const invalid = await importDeck({
+    title: 'Week 15 Invalid Vault',
+    questions: [deck.questions[0], { ...deck.questions[1], correct_index: 3 }],
+  });
+  expect(invalid.status).toBe(400);
+  expect(invalid.body.error.code).toBe('QUESTION_MUST_HAVE_ONE_CORRECT');
+  const remaining = await request(app).get(base).query({ q: 'Week 15 Invalid Vault' })
+    .set('Authorization', host);
+  expect(remaining.body.data).toEqual([]);
+});
