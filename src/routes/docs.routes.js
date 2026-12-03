@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Router } = require('express');
+const helmet = require('helmet');
 const YAML = require('yaml');
 const swaggerUi = require('swagger-ui-express');
 const pkg = require('../../package.json');
@@ -14,6 +15,9 @@ spec.info.version = pkg.version;       // one version number, kept in package.js
 
 const router = Router();
 router.get('/openapi.json', (req, res) => res.json(spec));
-router.use('/docs', swaggerUi.serve, swaggerUi.setup(spec, { customSiteTitle: 'AklatArena API docs' }));
+const docsSecurity = helmet.contentSecurityPolicy({
+  directives: { upgradeInsecureRequests: null },
+});
+router.use('/docs', docsSecurity, swaggerUi.serve, swaggerUi.setup(spec, { customSiteTitle: 'Grand Heist API docs' }));
 
 module.exports = router;

@@ -1,98 +1,40 @@
-# Week 15 kit: starter OpenAPI document. The Hub Contract and account endpoints are written for you.
-# Replace every CHANGE_ME, then add one entry under paths for EVERY endpoint of your game
-# (the check needs at least 15 operations, each with a summary and its responses).
 openapi: 3.0.3
 info:
-  title: CHANGE_ME Your Game API
+  title: Grand Heist API
   version: 1.0.0
-  description: >
-    CHANGE_ME: one paragraph about your game. Implements Hub Contract v1.3. Every error answers { "error": { "code",
-    "message" } }.
-
-
-    Log in with POST /auth/login, then click Authorize and paste the token.
-  contact:
-    name: CHANGE_ME your name (your GitHub username)
+  description: Team 8 vault trivia API. The host controls question progression. Players earn coins, manage
+    equipment, and bank coins when escaping. All times are server-controlled.
 servers:
-  - url: /api/v1
-    description: This server
+- url: /api/v1
 tags:
-  - name: Hub Contract
-    description: The endpoints every game provides to the Library Game Hub
-  - name: Accounts
+- name: Hub
+- name: Accounts
+- name: Admin
+- name: Question bank
+- name: Sessions
+- name: Gameplay
+- name: Equipment
+- name: Documentation
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: The token from POST /auth/login
+      description: Use the token returned by /auth/login.
     hubKey:
       type: apiKey
       in: header
       name: X-Hub-Key
-      description: The key the Library Game Hub sends
-  responses:
-    BadRequest:
-      description: The request is malformed (a field, the URL or the JSON itself)
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-          example:
-            error:
-              code: VALIDATION_FAILED
-              message: title must be 3 to 150 characters long
-              details:
-                - field: title
-                  message: title must be 3 to 150 characters long
-    Unauthorized:
-      description: No login, or the token is not valid
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-          example:
-            error:
-              code: AUTH_REQUIRED
-              message: "Log in first: send the header Authorization: Bearer <token>."
-    Forbidden:
-      description: Logged in, but not allowed to do this
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-          example:
-            error:
-              code: FORBIDDEN
-              message: This question set belongs to another host.
-    NotFound:
-      description: That thing does not exist
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-    Conflict:
-      description: Well formed and allowed, but it clashes with the current state
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
   schemas:
     Error:
       type: object
-      required:
-        - error
       properties:
         error:
           type: object
-          required:
-            - code
-            - message
           properties:
             code:
               type: string
-              example: VALIDATION_FAILED
             message:
               type: string
             details:
@@ -104,211 +46,3280 @@ components:
                     type: string
                   message:
                     type: string
-    User:
+          required:
+          - code
+          - message
+      required:
+      - error
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+        service:
+          type: string
+        version:
+          type: string
+        database:
+          type: string
+          enum:
+          - up
+          - down
+        uptime_seconds:
+          type: integer
+          minimum: 0
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - status
+      - service
+      - version
+      - database
+      - uptime_seconds
+      - timestamp
+    GameInfo:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        team:
+          type: string
+        developer:
+          type: string
+        description:
+          type: string
+        min_players:
+          type: integer
+          minimum: 1
+        max_players:
+          type: integer
+          minimum: 1
+        version:
+          type: string
+      required:
+      - slug
+      - name
+      - team
+      - developer
+      - description
+      - min_players
+      - max_players
+      - version
+    Account:
       type: object
       properties:
         user_id:
           type: integer
-          example: 1
+          minimum: 1
+          maximum: 2147483647
         school_id:
           type: string
+          pattern: ^\d{4}-\d{4}$
           example: 2099-0001
         full_name:
           type: string
-          example: Maria Ong
+          maxLength: 100
         email:
           type: string
           format: email
         role:
           type: string
           enum:
-            - PLAYER
-            - HOST
-            - ADMIN
-    Meta:
+          - PLAYER
+          - HOST
+          - ADMIN
+        username:
+          type: string
+          maxLength: 30
+      required:
+      - user_id
+      - school_id
+      - full_name
+      - email
+      - role
+      - username
+    AccountInfo:
       type: object
       properties:
-        page:
+        user_id:
           type: integer
-          example: 1
-        limit:
+          minimum: 1
+          maximum: 2147483647
+        school_id:
+          type: string
+          pattern: ^\d{4}-\d{4}$
+          example: 2099-0001
+        full_name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - PLAYER
+          - HOST
+          - ADMIN
+      required:
+      - user_id
+      - school_id
+      - full_name
+      - email
+      - role
+    AccountEnvelope:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/Account'
+      required:
+      - user
+    Login:
+      type: object
+      properties:
+        token:
+          type: string
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: string
+        user:
+          $ref: '#/components/schemas/Account'
+      required:
+      - token
+      - token_type
+      - expires_in
+      - user
+    QuestionInput:
+      type: object
+      properties:
+        question_text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        question_type:
+          type: string
+          enum:
+          - MULTIPLE_CHOICE
+          - TRUE_FALSE
+        correct_index:
           type: integer
-          example: 10
-        total:
+          minimum: 0
+          maximum: 3
+        time_limit_sec:
           type: integer
-          example: 23
-        pages:
+          minimum: 1
+          maximum: 32767
+          default: 20
+        choices:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 120
+          minItems: 2
+          maxItems: 4
+      required:
+      - question_text
+      - question_type
+      - correct_index
+      - choices
+    Deck:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionInput'
+          minItems: 1
+          maxItems: 50
+      required:
+      - title
+      - questions
+    Choice:
+      type: object
+      properties:
+        index:
           type: integer
-          example: 3
+          minimum: 0
+          maximum: 3
+        text:
+          type: string
+      required:
+      - index
+      - text
+    PlayableQuestion:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        question_text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        question_type:
+          type: string
+          enum:
+          - MULTIPLE_CHOICE
+          - TRUE_FALSE
+        time_limit_sec:
+          type: integer
+          minimum: 1
+          maximum: 32767
+          default: 20
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+      required:
+      - id
+      - question_text
+      - question_type
+      - time_limit_sec
+      - choices
+    HostQuestion:
+      allOf:
+      - $ref: '#/components/schemas/PlayableQuestion'
+      - type: object
+        properties:
+          correct_index:
+            type: integer
+            minimum: 0
+            maximum: 3
+        required:
+        - correct_index
+    QuestionSet:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        host_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        created_at:
+          type: string
+          format: date-time
+        picture:
+          type: string
+          nullable: true
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostQuestion'
+      required:
+      - id
+      - title
+      - host_id
+      - created_at
+      - picture
+      - questions
+    QuestionSetPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              set_id:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              title:
+                type: string
+                minLength: 3
+                maxLength: 80
+              host_id:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
+              picture:
+                type: string
+                nullable: true
+              created_at:
+                type: string
+                format: date-time
+            required:
+            - set_id
+            - title
+            - host_id
+            - picture
+            - created_at
+        meta:
+          type: object
+          properties:
+            page:
+              type: integer
+              minimum: 1
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            total:
+              type: integer
+              minimum: 0
+            pages:
+              type: integer
+              minimum: 0
+          required:
+          - page
+          - limit
+          - total
+          - pages
+      required:
+      - data
+      - meta
+    Session:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+        status:
+          type: string
+          enum:
+          - waiting
+          - playing
+          - ended
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        current_position:
+          type: integer
+          minimum: 0
+          maximum: 32767
+      required:
+      - code
+      - status
+      - started_at
+      - ended_at
+      - current_position
+    Player:
+      type: object
+      properties:
+        player_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        nickname:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - active
+          - busted
+          - escaped
+      required:
+      - player_id
+      - nickname
+      - score
+      - status
+    JoinResult:
+      allOf:
+      - $ref: '#/components/schemas/Player'
+      - type: object
+        properties:
+          rejoined:
+            type: boolean
+          session:
+            type: object
+            properties:
+              code:
+                type: string
+                pattern: ^[1-9][0-9]{5}$
+                example: '123456'
+              status:
+                type: string
+                enum:
+                - waiting
+                - playing
+                - ended
+            required:
+            - code
+            - status
+        required:
+        - rejoined
+        - session
+    PlayerProgress:
+      type: object
+      properties:
+        player_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        nickname:
+          type: string
+        coins:
+          type: integer
+          minimum: 0
+        stealth:
+          type: integer
+          minimum: 0
+          maximum: 100
+        vault:
+          type: string
+          enum:
+          - EASY
+          - NORMAL
+          - HARD
+        answered_in_tier:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - active
+          - busted
+          - escaped
+        final_score:
+          type: integer
+          minimum: 0
+      required:
+      - player_id
+      - nickname
+      - coins
+      - stealth
+      - vault
+      - answered_in_tier
+      - status
+      - final_score
+    ProgressWithOffer:
+      allOf:
+      - $ref: '#/components/schemas/PlayerProgress'
+      - type: object
+        properties:
+          reward_offer:
+            oneOf:
+            - $ref: '#/components/schemas/RewardOffer'
+            - type: object
+              nullable: true
+              enum:
+              - null
+        required:
+        - reward_offer
+    Equipment:
+      type: object
+      properties:
+        equipment_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        equipment_type:
+          type: string
+          enum:
+          - BENEFICIAL
+          - DEFENSE
+          - BUFF
+          - SABOTAGE
+          - SPECIAL
+        price:
+          type: integer
+          minimum: 0
+        sell_value:
+          type: integer
+          minimum: 0
+        effect:
+          type: object
+          nullable: true
+          additionalProperties: true
+      required:
+      - equipment_id
+      - name
+      - equipment_type
+      - price
+      - sell_value
+      - effect
+    RewardOption:
+      allOf:
+      - $ref: '#/components/schemas/Equipment'
+      - type: object
+        properties:
+          option_index:
+            type: integer
+            minimum: 1
+            maximum: 3
+        required:
+        - option_index
+    RewardOffer:
+      type: object
+      properties:
+        offer_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewardOption'
+          minItems: 3
+          maxItems: 3
+      required:
+      - offer_id
+      - options
+    AnswerResult:
+      type: object
+      properties:
+        isCorrect:
+          type: boolean
+        reward_offer:
+          oneOf:
+          - $ref: '#/components/schemas/RewardOffer'
+          - type: object
+            nullable: true
+            enum:
+            - null
+        coins_earned:
+          type: integer
+          minimum: 0
+        coins:
+          type: integer
+          minimum: 0
+        stealth:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          type: string
+          enum:
+          - active
+          - busted
+          - escaped
+        vault:
+          type: string
+          enum:
+          - EASY
+          - NORMAL
+          - HARD
+        elapsedMs:
+          type: integer
+          minimum: 0
+      required:
+      - isCorrect
+      - reward_offer
+      - coins_earned
+      - coins
+      - stealth
+      - status
+      - vault
+      - elapsedMs
+    RewardResult:
+      type: object
+      properties:
+        offer_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        reward:
+          $ref: '#/components/schemas/RewardOption'
+        inventory_slot:
+          type: integer
+          minimum: 1
+          maximum: 3
+          nullable: true
+        coins:
+          type: integer
+          minimum: 0
+        stealth:
+          type: integer
+          minimum: 0
+          maximum: 100
+      required:
+      - offer_id
+      - reward
+      - inventory_slot
+      - coins
+      - stealth
+    InventoryItem:
+      allOf:
+      - $ref: '#/components/schemas/Equipment'
+      - type: object
+        properties:
+          item_id:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          slot_no:
+            type: integer
+            minimum: 1
+            maximum: 3
+          charges_left:
+            type: integer
+            minimum: 0
+          armed_at:
+            type: string
+            format: date-time
+            nullable: true
+        required:
+        - item_id
+        - slot_no
+        - charges_left
+        - armed_at
+    MarketListing:
+      allOf:
+      - $ref: '#/components/schemas/Equipment'
+      - type: object
+        properties:
+          listing_id:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          stock:
+            type: integer
+            minimum: 0
+        required:
+        - listing_id
+        - stock
+    PurchaseResult:
+      type: object
+      properties:
+        listing_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        stock:
+          type: integer
+          minimum: 0
+        inventory_slot:
+          type: integer
+          minimum: 1
+          maximum: 3
+          nullable: true
+        coins:
+          type: integer
+          minimum: 0
+      required:
+      - listing_id
+      - stock
+      - inventory_slot
+      - coins
+    AttackResult:
+      type: object
+      properties:
+        target_player_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        outcome:
+          type: string
+          enum:
+          - hit
+          - blocked
+          - reflected
+        coins_lost:
+          type: integer
+          minimum: 0
+      required:
+      - target_player_id
+      - outcome
+      - coins_lost
+    LeaderboardRow:
+      type: object
+      properties:
+        player_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        nickname:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+        rank:
+          type: integer
+          minimum: 1
+          nullable: true
+      required:
+      - player_id
+      - nickname
+      - score
+      - rank
+    FinalResults:
+      type: object
+      properties:
+        session_code:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              nickname:
+                type: string
+              score:
+                type: integer
+                minimum: 0
+              rank:
+                type: integer
+                minimum: 1
+                nullable: true
+              status:
+                type: string
+                enum:
+                - active
+                - busted
+                - escaped
+            required:
+            - nickname
+            - score
+            - rank
+            - status
+      required:
+      - session_code
+      - players
+    HubResults:
+      type: object
+      properties:
+        game:
+          type: string
+        developer:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              session_code:
+                type: string
+                pattern: ^[1-9][0-9]{5}$
+                example: '123456'
+              started_at:
+                type: string
+                format: date-time
+                nullable: true
+              ended_at:
+                type: string
+                format: date-time
+                nullable: true
+              players:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    nickname:
+                      type: string
+                    score:
+                      type: integer
+                      minimum: 0
+                    rank:
+                      type: integer
+                      minimum: 1
+                      nullable: true
+                    school_id:
+                      type: string
+                      pattern: ^\d{4}-\d{4}$
+                      example: 2099-0001
+                    completed:
+                      type: boolean
+                  required:
+                  - nickname
+                  - score
+                  - rank
+                  - school_id
+                  - completed
+              podium:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    nickname:
+                      type: string
+                    score:
+                      type: integer
+                      minimum: 0
+                    rank:
+                      type: integer
+                      minimum: 1
+                      nullable: true
+                    school_id:
+                      type: string
+                      pattern: ^\d{4}-\d{4}$
+                      example: 2099-0001
+                  required:
+                  - nickname
+                  - score
+                  - rank
+                  - school_id
+            required:
+            - session_code
+            - started_at
+            - ended_at
+            - players
+            - podium
+      required:
+      - game
+      - developer
+      - generated_at
+      - results
 paths:
   /health:
     get:
       tags:
-        - Hub Contract
-      summary: Is the API up, and can it reach the database?
+      - Hub
+      summary: Check API and database health
+      description: Health reports status degraded when the database is down.
+      security: []
       responses:
-        "200":
-          description: Up
+        '200':
+          description: Successful response.
           content:
             application/json:
-              example:
-                status: ok
-                service: aklat-arena-api
-                version: 1.4.0
-                database: up
-                uptime_seconds: 42
-                timestamp: 2026-11-25T02:00:00.000Z
-        "503":
-          description: The database cannot be reached
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Database unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
   /game-info:
     get:
       tags:
-        - Hub Contract
-      summary: What the Hub shows about this game
+      - Hub
+      summary: Read Grand Heist game metadata
+      security: []
       responses:
-        "200":
-          description: The game card
+        '200':
+          description: Successful response.
           content:
             application/json:
-              example:
-                slug: your-game-slug
-                name: Your Game
-                team: Your group (3-1)
-                developer: your-github-username
-                description: One sentence.
-                min_players: 2
-                max_players: 60
-                version: 1.0.0
+              schema:
+                $ref: '#/components/schemas/GameInfo'
   /results:
     get:
       tags:
-        - Hub Contract
-      summary: Finished games, every player, and the podium (rule 7)
+      - Hub
+      summary: Read completed games for the Library Game Hub
       security:
-        - hubKey: []
+      - hubKey: []
       parameters:
-        - name: since
-          in: query
-          description: Only games that ended after this date and time
-          schema:
-            type: string
-            format: date-time
+      - name: since
+        in: query
+        description: Return games that ended after this timestamp.
+        schema:
+          type: string
+          format: date-time
       responses:
-        "200":
-          description: The finished games
-          oldest first: null
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          description: The X-Hub-Key header is missing or wrong
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubResults'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: HUB_KEY_REQUIRED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /openapi.json:
+    get:
+      tags:
+      - Documentation
+      summary: Download the OpenAPI document
+      security: []
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  openapi:
+                    type: string
+                  info:
+                    type: object
+                  paths:
+                    type: object
+                required:
+                - openapi
+                - info
+                - paths
+  /docs/:
+    get:
+      tags:
+      - Documentation
+      summary: Open Swagger UI
+      security: []
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            text/html:
+              schema:
+                type: string
   /auth/register:
     post:
       tags:
-        - Accounts
-      summary: Create a PLAYER account
-      description: A role in the body is ignored. Admins promote hosts with PATCH /users/{id}/role.
+      - Accounts
+      summary: Register a player account
+      description: Username is generated if omitted. Password requires a letter and a number. The server assigns
+        PLAYER.
+      security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - school_id
-                - full_name
-                - email
-                - password
               properties:
                 school_id:
                   type: string
                   pattern: ^\d{4}-\d{4}$
-                  example: 2099-3001
+                  example: 2099-0001
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 30
+                  pattern: ^[A-Za-z0-9._-]+$
                 full_name:
                   type: string
                   minLength: 2
                   maxLength: 100
-                  example: Nina Cruz
                 email:
                   type: string
                   format: email
-                  example: nina@aklatarena.test
+                  maxLength: 255
                 password:
                   type: string
                   minLength: 8
                   maxLength: 72
-                  description: At least one letter and one number
-                  example: Libro-2026
+                  format: password
+              required:
+              - school_id
+              - full_name
+              - email
+              - password
+            example:
+              school_id: 2099-8200
+              full_name: Sample Player
+              email: player@example.test
+              password: Example-Only-2026
       responses:
-        "201":
-          description: Created
+        '201':
+          description: Created successfully.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  user:
-                    $ref: "#/components/schemas/User"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "409":
-          description: SCHOOL_ID_TAKEN or EMAIL_TAKEN
+                $ref: '#/components/schemas/AccountEnvelope'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: SCHOOL_ID_TAKEN,
+            EMAIL_TAKEN, USERNAME_TAKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /auth/login:
     post:
       tags:
-        - Accounts
-      summary: School ID and password in, a token out
+      - Accounts
+      summary: Log in and get a JWT
+      description: Clear a stale Authorization header when logging in.
+      security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - school_id
-                - password
               properties:
                 school_id:
                   type: string
-                  example: 2099-0001
                 password:
                   type: string
-                  example: Aklat-Demo-2026
+                  format: password
+              required:
+              - school_id
+              - password
+            example:
+              school_id: 2099-0001
+              password: Your local demo password
       responses:
-        "200":
-          description: Logged in
-          content:
-            application/json:
-              example:
-                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.sig
-                token_type: Bearer
-                expires_in: 1h
-                user:
-                  user_id: 1
-                  school_id: 2099-0001
-                  full_name: Maria Ong
-                  email: maria.ong@aklatarena.test
-                  role: HOST
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          description: INVALID_CREDENTIALS
-          the same answer for an unknown school ID and a wrong password: null
-  /auth/me:
-    get:
-      tags:
-        - Accounts
-      summary: The account of the token
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: The account
+        '200':
+          description: Successful response.
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/Login'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: INVALID_CREDENTIALS, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/me:
+    get:
+      tags:
+      - Accounts
+      summary: Read the signed-in account
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountEnvelope'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /users:
+    get:
+      tags:
+      - Admin
+      summary: List accounts as an admin
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountInfo'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /users/{id}/role:
+    patch:
+      tags:
+      - Admin
+      summary: Change another account’s role
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - PLAYER
+                  - HOST
+                  - ADMIN
+              required:
+              - role
+            example:
+              role: HOST
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountInfo'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: CANNOT_CHANGE_OWN_ROLE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /question-sets:
+    get:
+      tags:
+      - Question bank
+      summary: Browse your question sets
+      description: Host only.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: page
+        in: query
+        description: Page number.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        description: Page size.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+      - name: sort
+        in: query
+        description: Sort column.
+        schema:
+          type: string
+          enum:
+          - title
+          - created_at
+          - set_id
+      - name: order
+        in: query
+        description: Validated for compatibility. The current list uses ascending order.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - name: q
+        in: query
+        description: Optional title search.
+        schema:
+          type: string
+          maxLength: 100
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSetPage'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Question bank
+      summary: Create a question set or import a JSON deck
+      description: Host only. Omit questions to create a draft. If questions are supplied, all questions and
+        choices are saved together. The correct_index must point to an existing choice.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 80
+                questions:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/QuestionInput'
+                  minItems: 1
+                  maxItems: 50
+              required:
+              - title
+            example:
+              title: First vault
+              questions:
+              - question_text: Which vault opens first?
+                question_type: MULTIPLE_CHOICE
+                correct_index: 0
+                time_limit_sec: 20
+                choices:
+                - Easy
+                - Hard
+      responses:
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSet'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, QUESTION_MUST_HAVE_ONE_CORRECT.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /question-sets/{id}:
+    get:
+      tags:
+      - Question bank
+      summary: Read a question set or export its deck
+      description: Host and owner only. Exported decks can be submitted directly as the JSON body of POST /question-sets.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      - name: include
+        in: query
+        description: Include questions in the standard response.
+        schema:
+          type: string
+          enum:
+          - questions
+      - name: format
+        in: query
+        description: Return a portable deck of 1–50 questions with string choices.
+        schema:
+          type: string
+          enum:
+          - hub
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/QuestionSet'
+                - $ref: '#/components/schemas/Deck'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: SET_NOT_EXPORTABLE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Question bank
+      summary: Rename an unused question set
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 3
+                  maxLength: 80
+              required:
+              - title
+            example:
+              title: Vault quiz revised
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSet'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: QUESTION_SET_FROZEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Question bank
+      summary: Delete an unused question set
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      responses:
+        '204':
+          description: Completed successfully.
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: QUESTION_SET_IN_USE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /question-sets/{id}/questions:
+    get:
+      tags:
+      - Question bank
+      summary: List a set’s questions and correct answer indexes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HostQuestion'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Question bank
+      summary: Add a question and its choices
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionInput'
+            example:
+              question_text: Which vault opens first?
+              question_type: MULTIPLE_CHOICE
+              correct_index: 0
+              time_limit_sec: 20
+              choices:
+              - Easy
+              - Hard
+      responses:
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostQuestion'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, QUESTION_MUST_HAVE_ONE_CORRECT.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: QUESTION_SET_FROZEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /question-sets/{id}/questions/{questionId}:
+    patch:
+      tags:
+      - Question bank
+      summary: Edit an existing question
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      - name: questionId
+        in: path
+        required: true
+        description: Question ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question_text:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                question_type:
+                  type: string
+                  enum:
+                  - MULTIPLE_CHOICE
+                  - TRUE_FALSE
+                correct_index:
+                  type: integer
+                  minimum: 0
+                  maximum: 3
+                time_limit_sec:
+                  type: integer
+                  minimum: 1
+                  maximum: 32767
+                  default: 20
+            example:
+              time_limit_sec: 30
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostQuestion'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, QUESTION_MUST_HAVE_ONE_CORRECT.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND, QUESTION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: QUESTION_SET_FROZEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Question bank
+      summary: Remove an existing question
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      - name: questionId
+        in: path
+        required: true
+        description: Question ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      responses:
+        '204':
+          description: Completed successfully.
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND, QUESTION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: QUESTION_SET_FROZEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /question-sets/{id}/cover:
+    put:
+      tags:
+      - Question bank
+      summary: Upload a cover image
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Question set or account ID.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                cover:
+                  type: string
+                  format: binary
+                  description: One PNG or JPEG, up to 1 MB.
+              required:
+              - cover
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSet'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, INVALID_FILE_TYPE, INVALID_UPLOAD,
+            COVER_REQUIRED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: QUESTION_SET_FROZEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: 'Cover exceeds 1 MB. Codes: FILE_TOO_LARGE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions:
+    post:
+      tags:
+      - Sessions
+      summary: Create a waiting game
+      description: Host only and the host must own the question set.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                set_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+              required:
+              - set_id
+            example:
+              set_id: 1
+      responses:
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: QUESTION_SET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}:
+    get:
+      tags:
+      - Sessions
+      summary: Read a game’s current state
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Sessions
+      summary: Start, advance, or close a game
+      description: Game host only. Send a status or the next question position. Closing the game banks coins
+        for active players.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - playing
+                  - ended
+                current_position:
+                  type: integer
+                  minimum: 1
+                  maximum: 32767
+              minProperties: 1
+            example:
+              status: playing
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: INVALID_STATUS_CHANGE,
+            GAME_NOT_RUNNING, NOT_NEXT_QUESTION, NO_MORE_QUESTIONS.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/question:
+    get:
+      tags:
+      - Gameplay
+      summary: Read the current question and its choices
+      description: Game host or active seated player. Correct answer is private.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayableQuestion'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, NO_MORE_QUESTIONS.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/answers:
+    post:
+      tags:
+      - Gameplay
+      summary: Submit one answer before the server deadline
+      description: Active seated player. choice_index is a supported alias. Correct answers earn coins and
+        offer three rewards. Wrong answers cost Stealth.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                choice_id:
+                  type: integer
+                  minimum: 0
+                  maximum: 3
+                choice_index:
+                  type: integer
+                  minimum: 0
+                  maximum: 3
+              required:
+              - question_id
+              anyOf:
+              - required:
+                - choice_id
+              - required:
+                - choice_index
+            example:
+              question_id: 1
+              choice_id: 0
+      responses:
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, INVALID_CHOICE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, NOT_NEXT_QUESTION, ANSWER_ALREADY_RECORDED, QUESTION_TIME_EXPIRED, REWARD_PENDING.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 'Required service or data is unavailable. Codes: EQUIPMENT_UNAVAILABLE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/players:
+    post:
+      tags:
+      - Sessions
+      summary: Join or rejoin using your account
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nickname:
+                  type: string
+                  minLength: 2
+                  maxLength: 20
+              required:
+              - nickname
+            example:
+              nickname: Vault Runner
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinResult'
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinResult'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: NICKNAME_TAKEN,
+            ALREADY_IN_GAME, SESSION_ENDED, SESSION_NOT_JOINABLE, SESSION_FULL.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags:
+      - Sessions
+      summary: List players in the session
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Player'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/players/me:
+    get:
+      tags:
+      - Gameplay
+      summary: Read your coins, vault, Stealth, and pending offer
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressWithOffer'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      tags:
+      - Gameplay
+      summary: Escalate the vault or escape with banked coins
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - escalate
+                  - escape
+              required:
+              - action
+            example:
+              action: escape
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerProgress'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, ALREADY_TOP_TIER, TIER_NOT_UNLOCKED, ANSWER_REQUIRED, REWARD_PENDING.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/results:
+    get:
+      tags:
+      - Sessions
+      summary: Read final results for one finished game
+      description: Game host or a seated player.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinalResults'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: RESULTS_NOT_READY.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/leaderboard:
+    get:
+      tags:
+      - Gameplay
+      summary: Read the ranked leaderboard
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      - name: limit
+        in: query
+        description: Maximum ranked rows.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeaderboardRow'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/rewards:
+    post:
+      tags:
+      - Equipment
+      summary: Claim one pending reward option
+      description: Beneficial items apply immediately. Set use_now for a compatible pending item. Include offer_id
+        to reject stale choices.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                offer_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                option_index:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                use_now:
+                  type: boolean
+              required:
+              - option_index
+            example:
+              offer_id: 1
+              option_index: 1
+      responses:
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardResult'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, INVALID_REWARD_OPTION.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, NO_PENDING_REWARD, INVENTORY_FULL, NO_ACTIVE_DEBUFF, ITEM_PASSIVE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/inventory:
+    get:
+      tags:
+      - Equipment
+      summary: List your held items and their slots
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryItem'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/inventory/sell:
+    post:
+      tags:
+      - Equipment
+      summary: Sell a held item or a pending reward option
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
                 properties:
-                  user:
-                    $ref: "#/components/schemas/User"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+                  slot:
+                    type: integer
+                    minimum: 1
+                    maximum: 3
+                required:
+                - slot
+              - type: object
+                properties:
+                  offer_id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                  option_index:
+                    type: integer
+                    minimum: 1
+                    maximum: 3
+                required:
+                - option_index
+            example:
+              slot: 2
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RewardResult'
+                - type: object
+                  properties:
+                    item_id:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                    coins:
+                      type: integer
+                      minimum: 0
+                  required:
+                  - item_id
+                  - coins
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, INVALID_REWARD_OPTION.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND, ITEM_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, NO_PENDING_REWARD, ITEM_ARMED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/inventory/swap:
+    post:
+      tags:
+      - Equipment
+      summary: Swap a held item for a pending reward
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                offer_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                option_index:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                slot:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+              required:
+              - slot
+              - option_index
+            example:
+              slot: 2
+              offer_id: 1
+              option_index: 1
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardResult'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, INVALID_REWARD_OPTION, USE_REWARD_DIRECTLY.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND, ITEM_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, NO_PENDING_REWARD, INVENTORY_FULL, ITEM_ARMED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/inventory/{slot}/use:
+    post:
+      tags:
+      - Equipment
+      summary: Use or arm an item in an inventory slot
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      - name: slot
+        in: path
+        required: true
+        description: Inventory slot.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 3
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: object
+                  properties:
+                    item_id:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                    armed_until:
+                      type: string
+                      format: date-time
+                  required:
+                  - item_id
+                  - armed_until
+                - type: object
+                  properties:
+                    item_id:
+                      type: integer
+                      minimum: 1
+                      maximum: 2147483647
+                    coins:
+                      type: integer
+                      minimum: 0
+                    stealth:
+                      type: integer
+                      minimum: 0
+                      maximum: 100
+                  required:
+                  - item_id
+                  - coins
+                  - stealth
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND, ITEM_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, ITEM_ARMED, ITEM_PASSIVE, NO_ACTIVE_DEBUFF, TARGET_WINDOW_EXPIRED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/market:
+    get:
+      tags:
+      - Equipment
+      summary: List the open Black Market and its stock
+      description: Opens after every fifth answer until the player answers again.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MarketListing'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, MARKET_CLOSED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/market/purchases:
+    post:
+      tags:
+      - Equipment
+      summary: Buy one Black Market listing
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                listing_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+              required:
+              - listing_id
+            example:
+              listing_id: 1
+      responses:
+        '201':
+          description: Created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseResult'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND, LISTING_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, MARKET_CLOSED, OUT_OF_STOCK, INSUFFICIENT_COINS, INVENTORY_FULL.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sessions/{code}/attacks:
+    post:
+      tags:
+      - Equipment
+      summary: Resolve an armed item against a rival
+      description: Arm Pickpocket through the inventory. This request must arrive within ten seconds.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        description: Six-digit session join code.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          example: '123456'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_player_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+              required:
+              - target_player_id
+            example:
+              target_player_id: 2
+      responses:
+        '200':
+          description: Successful response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttackResult'
+        '400':
+          description: 'Invalid input or malformed JSON. Codes: VALIDATION_FAILED, INVALID_TARGET.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Authentication failed or credentials are missing. Codes: AUTH_REQUIRED, INVALID_TOKEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Resource was not found. Codes: SESSION_NOT_FOUND, TARGET_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 'Unexpected server error. Codes: INTERNAL_ERROR.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Role, seat, or ownership is insufficient. Codes: NOT_SEATED, FORBIDDEN.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'The requested operation conflicts with game state or a uniqueness rule. Codes: GAME_NOT_RUNNING,
+            PLAYER_NOT_ACTIVE, NO_ARMED_ITEM, TARGET_WINDOW_EXPIRED, TARGET_NOT_ACTIVE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
